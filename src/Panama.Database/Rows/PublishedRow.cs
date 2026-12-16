@@ -1,5 +1,4 @@
-﻿using Restless.Panama.Database.Core;
-using Restless.Toolkit.Core.Database.SQLite;
+﻿using Restless.Toolkit.Core.Database.SQLite;
 using System;
 using System.Data;
 using Columns = Restless.Panama.Database.Tables.PublishedTable.Defs.Columns;
@@ -48,7 +47,7 @@ namespace Restless.Panama.Database.Tables
             get => GetNullableDateTime(Columns.Published);
             private set => SetValue(Columns.Published, value);
         }
-        
+
         /// <summary>
         /// Gets a boolean value that indicates if <see cref="Published"/> has a value
         /// </summary>
@@ -76,19 +75,20 @@ namespace Restless.Panama.Database.Tables
             get => GetString(Columns.Notes);
             set => SetValue(Columns.Notes, value);
         }
+
+        /// <summary>
+        /// Gets or sets whether the record is active.
+        /// </summary>
+        public bool Active
+        {
+            get => GetBoolean(Columns.Active);
+            set => SetValue(Columns.Active, value);
+        }
         #endregion
 
         /************************************************************************/
 
         #region Constructor
-        /// <summary>
-        /// Initializes a new instance of the <see cref="PublishedRow"/> class.
-        /// </summary>
-        /// <param name="row">The data row</param>
-        public PublishedRow(DataRow row) : base(row)
-        {
-        }
-
         /// <summary>
         /// Creates a new <see cref="PublishedRow"/> object if <paramref name="row"/> is not null
         /// </summary>
@@ -98,13 +98,15 @@ namespace Restless.Panama.Database.Tables
         {
             return row != null ? new PublishedRow(row) : null;
         }
+
+        private PublishedRow(DataRow row) : base(row)
+        {
+        }
         #endregion
 
         /************************************************************************/
 
         #region Public methods
-
-
         /// <summary>
         /// Sets <see cref="Published"/>
         /// </summary>
@@ -114,15 +116,6 @@ namespace Restless.Panama.Database.Tables
             Published = value;
         }
 
-        ///// <summary>
-        ///// Gets a boolean value that indicates if <see cref="Url"/> is populated.
-        ///// </summary>
-        ///// <returns></returns>
-        //public bool HasUrl()
-        //{
-        //    return !string.IsNullOrEmpty(Url);
-        //}
-
         /// <summary>
         /// Gets a string representation of this object
         /// </summary>
@@ -130,6 +123,19 @@ namespace Restless.Panama.Database.Tables
         public override string ToString()
         {
             return $"{nameof(PublishedRow)} {Id} {PublisherName}";
+        }
+        #endregion
+
+        /************************************************************************/
+
+        #region Internal methods
+        internal object GetDataPublishedValue()
+        {
+            if (Published.HasValue)
+            {
+                return Published;
+            }
+            return DBNull.Value;
         }
         #endregion
     }

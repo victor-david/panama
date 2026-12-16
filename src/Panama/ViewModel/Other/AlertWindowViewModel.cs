@@ -1,10 +1,5 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
+using Restless.Panama.Core.Converters;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
 using Restless.Toolkit.Controls;
@@ -18,9 +13,9 @@ using TableColumns = Restless.Panama.Database.Tables.AlertTable.Defs.Columns;
 namespace Restless.Panama.ViewModel
 {
     /// <summary>
-    /// Provides the view model logic for the <see cref="View.AboutWindow"/>.
+    /// Provides the view model logic for the <see cref="View.AlertWindow"/>.
     /// </summary>
-    public class AlertWindowViewModel : WindowViewModel<AlertTable>
+    public class AlertWindowViewModel : DataRowViewModel<AlertTable>
     {
         #region Private
         private AlertRow selectedAlert;
@@ -66,22 +61,24 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public AlertWindowViewModel()
         {
-            Columns.CreateResource<BooleanToPathConverter>("E", TableColumns.Enabled, ResourceKeys.Icon.SquareSmallGreenIconKey)
+            DisplayName = Header.ActiveAlerts;
+
+            Columns.CreateResource<BooleanToResourceConverter>(Header.EnabledShort, TableColumns.Enabled, ResourceKeys.Icon.IconSquare)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W028)
-                .AddToolTip(Strings.ToolTipAlertEnabled);
+                .AddToolTip(ToolTip.AlertEnabled);
 
-            Columns.Create("Date", TableColumns.Date)
+            Columns.Create(Header.Date, TableColumns.Date)
                 .MakeDate()
-                .MakeInitialSortAscending();
+                .MakeInitialSortDescending();
 
-            Columns.Create("Title", TableColumns.Title);
-            Columns.Create("Url", TableColumns.Url);
+            Columns.Create(Header.Title, TableColumns.Title);
+            Columns.Create(Header.Url, TableColumns.Url);
 
             PostponeCommand = RelayCommand.Create(RunPostponeCommand, p => SelectedAlert != null);
-            DismissCommand = RelayCommand.Create(RunDismissCommand, p => SelectedAlert != null);
+            DismissCommand = RelayCommand.Create(p => RunDismissCommand(), p => SelectedAlert != null);
 
-            MenuItems.AddItem(Strings.MenuItemOpenItemOrDoubleClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.ChevronRightIconKey);
+            MenuItems.AddItem(Menu.OpenItemOrDoubleClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.IconOpenWebSite);
         }
         #endregion
 
@@ -99,7 +96,7 @@ namespace Restless.Panama.ViewModel
         /// <inheritdoc/>
         protected override int OnDataRowCompare(DataRow item1, DataRow item2)
         {
-            return DataRowCompareDateTime(item1, item2, TableColumns.Date);
+            return DataRowCompareDateTime(item2, item1, TableColumns.Date);
         }
 
         /// <inheritdoc/>
@@ -131,7 +128,7 @@ namespace Restless.Panama.ViewModel
             }
         }
 
-        private void RunDismissCommand(object parm)
+        private void RunDismissCommand()
         {
             SelectedAlert?.Dismiss();
         }

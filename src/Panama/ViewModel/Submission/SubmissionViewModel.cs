@@ -1,11 +1,7 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Controls;
 using Restless.Panama.Core;
+using Restless.Panama.Core.Converters;
+using Restless.Panama.Core.Filter;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
 using Restless.Panama.View;
@@ -14,7 +10,6 @@ using Restless.Toolkit.Core.Utility;
 using Restless.Toolkit.Mvvm;
 using System;
 using System.Data;
-using System.Globalization;
 using System.Windows.Threading;
 using TableColumns = Restless.Panama.Database.Tables.SubmissionBatchTable.Defs.Columns;
 
@@ -119,68 +114,74 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public SubmissionViewModel()
         {
-            Columns.Create("Id", TableColumns.Id).MakeFixedWidth(FixedWidth.W042);
+            Columns.Create(Header.Id, TableColumns.Id)
+                .MakeCentered()
+                .MakeFixedWidth(FixedWidth.W042);
 
-            Columns.Add(CreateFlagsColumn("Flags", GetFlagGridColumns())
+            Columns.Add(CreateFlagsColumn(Header.Flags, GetFlagGridColumns())
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W076)
                 .AddToolTip(SubmissionFlagsToolTip.Create(this)));
 
-            Columns.Create("Submitted", TableColumns.Submitted)
+            Columns.Create(Header.Submitted, TableColumns.Submitted)
                 .MakeDate()
+                .SetPrimarySort(Toolkit.Core.SortType.DateTime)
+                .SetSecondarySort(TableColumns.Id, Toolkit.Core.SortType.Long, false)
                 .MakeInitialSortDescending();
 
-            Columns.Create("Response", TableColumns.Response)
+            Columns.Create(Header.Response, TableColumns.Response)
                 .MakeDate()
-                .SetSelectorName("Response Date");
+                .SetSelectorName(Header.ResponseDate);
 
-            Columns.Create("Type", TableColumns.Joined.ResponseTypeName)
-                .MakeFixedWidth(FixedWidth.W096)
-                .SetSelectorName("Response Type");
+            Columns.Create(Header.Type, TableColumns.Joined.ResponseTypeName)
+                .MakeFixedWidth(FixedWidth.W112)
+                .SetSelectorName(Header.ResponseType);
 
             // string.Empty because VS gets confused and tries to connect to the wrong overload
-            Columns.Create<DatesToDayDiffConverter>("Days", TableColumns.Submitted, TableColumns.Response, string.Empty)
+            Columns.Create<DatesToDayDiffConverter>(Header.Days, TableColumns.Submitted, TableColumns.Response, string.Empty)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W052);
 
-            Columns.Create("Publisher", TableColumns.Joined.Publisher);
+            Columns.Create(Header.Publisher, TableColumns.Joined.Publisher);
 
-            Columns.Create("Fee", TableColumns.Fee)
+            Columns.Create(Header.Fee, TableColumns.Fee)
                 .MakeNumeric("N2", FixedWidth.W058)
                 .MakeRightAligned();
 
-            Columns.Create("Award", TableColumns.Award)
+            Columns.Create(Header.Award, TableColumns.Award)
                 .MakeNumeric("N2", FixedWidth.W058)
                 .MakeRightAligned();
 
-            Columns.Create("Note", TableColumns.Notes)
+            Columns.Create(Header.Note, TableColumns.Notes)
                 .MakeSingleLine();
-            
+
             Columns.RestoreColumnState(Config.SubmissionGridColumnState);
 
             Commands.Add("ActiveFilter", p => Filters.SetToActive());
             Commands.Add("TryAgainFilter", p => Filters.SetToTryAgain());
             Commands.Add("PersonalFilter", p => Filters.SetToPersonal());
             Commands.Add("AcceptedFilter", p => Filters.SetToAccepted());
+            Commands.Add("WithdrawnFilter", p => Filters.SetToWithdrawn());
+
 
             /* Context menu items */
-            MenuItems.AddItem(Strings.MenuItemCreateSubmission, AddCommand)
-                .AddIconResource(ResourceKeys.Icon.PlusIconKey);
+            MenuItems.AddItem(Menu.CreateSubmission, AddCommand)
+                .AddIconResource(ResourceKeys.Icon.IconAdd);
 
             MenuItems.AddSeparator();
-            
-            MenuItems.AddItem(Strings.MenuItemBrowseToPublisherUrl, OpenRowCommand)
-                .AddIconResource(ResourceKeys.Icon.ChevronRightIconKey);
-            
+
+            MenuItems.AddItem(Menu.BrowseToPublisherUrlOrClick, OpenRowCommand)
+                .AddIconResource(ResourceKeys.Icon.IconOpenWebSite);
+
             MenuItems.AddItem(
-                Strings.MenuItemFilterToPublisher,
+                Menu.FilterToPublisher,
                 RelayCommand.Create(RunFilterToPublisherCommand, p => SelectedBatch != null))
-                .AddIconResource(ResourceKeys.Icon.FilterIconKey);
+                .AddIconResource(ResourceKeys.Icon.IconFilter);
 
             MenuItems.AddSeparator();
-            
-            MenuItems.AddItem(Strings.MenuItemDeleteSubmission, DeleteCommand)
-                .AddIconResource(ResourceKeys.Icon.XRedIconKey);
+
+            MenuItems.AddItem(Menu.DeleteSubmission, DeleteCommand)
+                .AddIconResource(ResourceKeys.Icon.IconDelete);
 
             Titles = new SubmissionTitleController(this);
             Documents = new SubmissionDocumentController(this);
@@ -188,7 +189,7 @@ namespace Restless.Panama.ViewModel
             Dates = new SubmissionDateController(this);
 
             ListView.IsLiveSorting = true;
-            ListView.LiveSortingProperties.Add(SubmissionBatchTable.Defs.Columns.Submitted);
+            ListView.LiveSortingProperties.Add(TableColumns.Submitted);
 
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
             {
@@ -211,13 +212,7 @@ namespace Restless.Panama.ViewModel
         /// </remarks>
         public void SetSubmissionHeader()
         {
-            string header = null;
-            if (SelectedBatch?.Submitted is DateTime date)
-            {
-                string dateStr = date.ToLocalTime().ToString(Config.Instance.DateFormat, CultureInfo.InvariantCulture);
-                header = $"{dateStr} to {SelectedBatch.PublisherName}";
-            }
-            SubmissionHeader = header;
+            SubmissionHeader = $"{SelectedBatch?.SubmittedFormatted}: {SelectedBatch?.PublisherName}";
         }
         #endregion
 
@@ -269,14 +264,11 @@ namespace Restless.Panama.ViewModel
             if (WindowFactory.PublisherSelect.Create().GetPublisher() is PublisherRow publisher)
             {
                 int openCount = Table.OpenSubmissionCount(publisher.Id);
-                string msg = openCount == 0 ?
-                    string.Format(CultureInfo.InvariantCulture, Strings.FormatStringCreateSubmission, publisher.Name) :
-                    string.Format(CultureInfo.InvariantCulture, Strings.FormatStringCreateSubmissionOpen, publisher.Name);
 
-                if (MessageWindow.ShowYesNo(msg))
+                if (MessageWindow.ShowYesNo(StringHelper.GetSubmissionConfirmation(openCount, publisher.Name)))
                 {
                     Table.CreateSubmission(publisher.Id);
-                    MainWindowViewModel.Instance.CreateNotificationMessage(Strings.ResultSubmissionCreated);
+                    MainWindowViewModel.Instance.CreateNotificationMessage(Confirm.SubmissionCreated);
                     ForceListViewSort();
                 }
             }
@@ -285,7 +277,7 @@ namespace Restless.Panama.ViewModel
         /// <inheritdoc/>
         protected override void RunDeleteCommand()
         {
-            if (DeleteCommandEnabled && MessageWindow.ShowYesNo(Strings.ConfirmationDeleteSubmission))
+            if (DeleteCommandEnabled && MessageWindow.ShowYesNo(Confirm.DeleteSubmission))
             {
                 // Call the DeleteSubmission() method to delete and perform other cleanup.
                 Table.DeleteSubmission(SelectedBatch);

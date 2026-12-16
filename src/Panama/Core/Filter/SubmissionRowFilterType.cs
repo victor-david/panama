@@ -1,4 +1,4 @@
-﻿namespace Restless.Panama.Core
+﻿namespace Restless.Panama.Core.Filter
 {
     /// <summary>
     /// Provides an enumeration of submission row filter types
@@ -9,6 +9,10 @@
         /// Filter to a specified id
         /// </summary>
         Id,
+        /// <summary>
+        /// Filter according to the specified text
+        /// </summary>
+        Text,
         /// <summary>
         /// Submission is active
         /// </summary>
@@ -25,5 +29,9 @@
         /// Submission has an accepted response
         /// </summary>
         Accepted,
+        /// <summary>
+        /// Submission has a withdrawn state
+        /// </summary>
+        Withdrawn,
     }
 }

@@ -1,13 +1,6 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
 using Restless.Panama.Database.Core;
 using Restless.Panama.Database.Tables;
-using Restless.Panama.Utility;
 using Restless.Panama.ViewModel;
 using Restless.Toolkit.Controls;
 using System;
@@ -22,9 +15,15 @@ namespace Restless.Panama
     public partial class App : Application
     {
         #region Private
+#if DEBUG
+        private const string ApplicationId = "Panama.33f0e909-530e-4746-8986-bc27d189a475";
+#else
         private const string ApplicationId = "Panama.d9c20b23-f278-4349-a292-17e5a6abb15a";
+#endif
         private static readonly Mutex AppMutex = new(true, ApplicationId);
         #endregion
+
+        /************************************************************************/
 
         #region Protected methods
         /// <summary>
@@ -39,11 +38,7 @@ namespace Restless.Panama
             base.OnStartup(e);
 
             /* Prevent app from being run more than once */
-            if (!AppMutex.WaitOne(TimeSpan.Zero, true))
-            {
-                NativeMethods.PostMessage((IntPtr)NativeMethods.HWND_BROADCAST, NativeMethods.WM_SHOW_ACTIVE_WIN, IntPtr.Zero, IntPtr.Zero);
-                Environment.Exit(0);
-            }
+            CheckMutex();
 
             try
             {
@@ -52,6 +47,7 @@ namespace Restless.Panama
 
             catch (Exception ex)
             {
+                ThemeManager.EnsureTheme();
                 MessageWindow.ShowError(ex.Message, null, false);
                 Environment.Exit(0);
             }
@@ -86,8 +82,17 @@ namespace Restless.Panama
 #endif
             // Validations.ThrowIfNotWindows7();
             ShutdownMode = ShutdownMode.OnMainWindowClose;
+
             StartupOptions ops = new(e.Args);
-            DatabaseController.Instance.Init(RegistryManager.DatabaseDirectory);
+            StartupConfig startup = StartupConfig.GetStartupConfig();
+            DatabaseController.Instance.Init(startup.DatabaseLocation);
+
+            LanguageManager.Instance.SetLanguage(Config.Instance.LanguageId);
+
+            DataTranslator.TranslateDatabaseTables();
+
+            ThemeManager.Init();
+            ThemeManager.SetTheme(Config.Instance.ThemeId);
 
             if (ops.IsAnyOperationRequested)
             {
@@ -98,9 +103,19 @@ namespace Restless.Panama
             else
             {
                 Config.Instance.IncrementStartupCount();
-                DataGridColumnExtensions.UseDeferredToolTip = true;
+                DataGridColumnExtensions.SetUseDeferredToolTip(true);
+                Toolkit.Core.Default.Format.ConvertToLocal = false;
                 WindowFactory.Main.Create().Show();
                 DisplayAlertsIf();
+            }
+        }
+
+        private static void CheckMutex()
+        {
+            if (!AppMutex.WaitOne(TimeSpan.Zero, true))
+            {
+                NativeMethods.ShowActiveWindow();
+                Environment.Exit(0);
             }
         }
 

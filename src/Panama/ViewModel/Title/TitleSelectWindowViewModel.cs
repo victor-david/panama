@@ -1,17 +1,15 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
+using Restless.Panama.Core.Converters;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
 using Restless.Toolkit.Controls;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Data;
 using System.Linq;
+using System.Windows;
+using System.Windows.Input;
 using TableColumns = Restless.Panama.Database.Tables.TitleTable.Defs.Columns;
 
 namespace Restless.Panama.ViewModel
@@ -19,7 +17,7 @@ namespace Restless.Panama.ViewModel
     /// <summary>
     /// Provides the display and selection logic for the <see cref="View.TitleSelectWindow"/>.
     /// </summary>
-    public class TitleSelectWindowViewModel : WindowViewModel<TitleTable>
+    public class TitleSelectWindowViewModel : DataRowViewModel<TitleTable>, IWindow
     {
         #region Private
         private string searchText;
@@ -84,30 +82,60 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public TitleSelectWindowViewModel()
         {
-            Columns.Create("Id", TableColumns.Id)
+            Columns.Create(Header.Id, TableColumns.Id)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W042);
 
-            Columns.CreateResource<BooleanToPathConverter>("R", TableColumns.Ready, ResourceKeys.Icon.SquareSmallGreenIconKey)
+            Columns.CreateResource<BooleanToResourceConverter>(Header.ReadyShort, TableColumns.Ready, ResourceKeys.Icon.IconCheck)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W028)
-                .AddToolTip(Strings.ToolTipTitleFilterReady);
+                .AddToolTip(ToolTip.TitleFilterReady);
 
-            Columns.CreateResource<BooleanToPathConverter>("Q", TableColumns.QuickFlag, ResourceKeys.Icon.SquareSmallBlueIconKey)
+            Columns.CreateResource<BooleanToResourceConverter>(Header.QuickShort, TableColumns.QuickFlag, ResourceKeys.Icon.IconCheck)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W028)
-                .AddToolTip(Strings.ToolTipTitleFilterFlag);
+                .AddToolTip(ToolTip.TitleFilterFlag);
 
-            Columns.Create("Title", TableColumns.Title);
-            Columns.Create("Written", TableColumns.Written)
+            Columns.Create(Header.Title, TableColumns.Title);
+
+            Columns.Create(Header.Written, TableColumns.Written)
                 .MakeDate()
                 .MakeInitialSortDescending();
 
-            Columns.Create("Updated", TableColumns.Calculated.LatestVersionDate).MakeDate();
+            Columns.Create(Header.Updated, TableColumns.Calculated.LatestVersionDate).MakeDate();
 
             Commands.Add("Select", RunSelectCommand, p => IsSelectedRowAccessible);
 
             SelectedTitles = new List<TitleRow>();
+        }
+        #endregion
+
+        /************************************************************************/
+
+        #region IWindowOwner
+        /// <summary>
+        /// Gets or sets the window owner. Set in <see cref="WindowFactory"/>
+        /// </summary>
+        public Window Window { get; set; }
+
+        /// <summary>
+        /// Gets or sets a command to close the window. Set in <see cref="WindowFactory"/>
+        /// </summary>
+        public ICommand CloseWindowCommand { get; set; }
+
+        /// <summary>
+        /// Called when the window is closing. Established in <see cref="WindowFactory"/>
+        /// </summary>
+        /// <param name="e">The event args</param>
+        public void OnWindowClosing(CancelEventArgs e)
+        {
+        }
+
+        /// <summary>
+        /// Called when the window has closed. Established in <see cref="WindowFactory"/>
+        /// </summary>
+        public void OnWindowClosed()
+        {
         }
         #endregion
 
@@ -135,7 +163,7 @@ namespace Restless.Panama.ViewModel
             PopulateSelectedTitles();
             if (SelectedTitles.Count > 0)
             {
-                WindowOwner.DialogResult = true;
+                Window.DialogResult = true;
                 CloseWindowCommand.Execute(null);
             }
         }

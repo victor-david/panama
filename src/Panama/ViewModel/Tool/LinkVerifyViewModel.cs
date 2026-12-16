@@ -1,12 +1,16 @@
 ﻿using Restless.Panama.Core;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Network;
+using Restless.Panama.Resources;
 using Restless.Toolkit.Controls;
+using Restless.Toolkit.Core.Utility;
+using Restless.Toolkit.Mvvm;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using TableColumns = Restless.Panama.Database.Tables.LinkVerifyTable.Defs.Columns;
 
 namespace Restless.Panama.ViewModel
@@ -15,7 +19,6 @@ namespace Restless.Panama.ViewModel
     {
         #region Private
         private LinkVerifyRow selectedLink;
-        private bool operationInProgress;
         private bool isCanceling;
         private CancellationTokenSource tokenSource;
         #endregion
@@ -24,21 +27,12 @@ namespace Restless.Panama.ViewModel
 
         #region Properties
         /// <summary>
-        /// Gets the currently selected author
+        /// Gets the currently selected link
         /// </summary>
         public LinkVerifyRow SelectedLink
         {
             get => selectedLink;
             private set => SetProperty(ref selectedLink, value);
-        }
-
-        /// <summary>
-        /// Gets a boolean value that indicates whether the verification operation is in progress
-        /// </summary>
-        public bool OperationInProgress
-        {
-            get => operationInProgress;
-            private set => SetProperty(ref operationInProgress, value);
         }
 
         /// <summary>
@@ -49,6 +43,11 @@ namespace Restless.Panama.ViewModel
             get => isCanceling;
             private set => SetProperty(ref isCanceling, value);
         }
+
+        public ICommand RefreshCommand { get; }
+        public ICommand VerifyCommand { get; }
+        public ICommand CancelCommand { get; }
+
         #endregion
 
         /************************************************************************/
@@ -59,30 +58,32 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public LinkVerifyViewModel()
         {
-            Columns.Create("Id", TableColumns.Id).MakeFixedWidth(FixedWidth.W042);
+            Columns.Create(Header.Id, TableColumns.Id).MakeFixedWidth(FixedWidth.W042);
 
-            Columns.Create("Xid", TableColumns.Xid).MakeFixedWidth(FixedWidth.W042);
+            Columns.Create(Header.Xid, TableColumns.Xid).MakeFixedWidth(FixedWidth.W042);
 
-            Columns.Create("Source", TableColumns.Source)
+            Columns.Create(Header.Source, TableColumns.Source)
                 .MakeFixedWidth(FixedWidth.W096)
                 .MakeInitialSortAscending();
 
-            Columns.Create("Url", TableColumns.Url);
+            Columns.Create(Header.Url, TableColumns.Url);
 
-            Columns.Create("Scanned", TableColumns.Scanned)
+            Columns.Create(Header.Scanned, TableColumns.Scanned)
                 .MakeDate();
 
-            Columns.Create("Status", TableColumns.Status)
+            Columns.Create(Header.Status, TableColumns.Status)
                 .MakeFixedWidth(FixedWidth.W076);
 
-            Columns.Create("Text", TableColumns.StatusText);
+            Columns.Create(Header.Text, TableColumns.StatusText);
 
-            Columns.Create("Size", TableColumns.Size)
+            Columns.Create(Header.Size, TableColumns.Size)
                 .MakeFixedWidth(FixedWidth.W064);
 
-            Commands.Add("Refresh", RunRefreshCommand);
-            Commands.Add("Verify", RunVerifyCommand);
-            Commands.Add("Cancel", RunCancelVerifyCommand);
+            MenuItems.AddItem(Menu.BrowseToUrlOrClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.IconOpenWebSite);
+
+            RefreshCommand = RelayCommand.Create(p => RunRefreshCommand());
+            VerifyCommand = RelayCommand.Create(p => RunVerifyCommand());
+            CancelCommand = RelayCommand.Create(p => RunCancelVerifyCommand());
         }
         #endregion
 
@@ -101,31 +102,41 @@ namespace Restless.Panama.ViewModel
         {
             return DataRowCompareString(item1, item2, TableColumns.Source);
         }
+
+        /// <summary>
+        /// Runs the open row command to browse to the row's url.
+        /// </summary>
+        protected override void RunOpenRowCommand()
+        {
+            OpenHelper.OpenWebSite(null, SelectedLink.Url);
+        }
         #endregion
 
         /************************************************************************/
 
         #region Private methods
-        private void RunRefreshCommand(object parm)
+        private void RunRefreshCommand()
         {
             Table.Refresh();
             ListView.Refresh();
         }
 
-        private void RunCancelVerifyCommand(object parm)
+        private void RunCancelVerifyCommand()
         {
             IsCanceling = true;
             tokenSource?.Cancel();
         }
 
-        private async void RunVerifyCommand(object parm)
+        private async void RunVerifyCommand()
         {
-            OperationInProgress = true;
+            IsOperationInProgress = true;
             IsCanceling = false;
+            Table.PopulateFromAllSources();
+            ListView.Refresh();
             tokenSource = new CancellationTokenSource();
             await Task.WhenAll(EnumerateTasks());
             Table.Save();
-            OperationInProgress = false;
+            IsOperationInProgress = false;
             IsCanceling = false;
         }
 
@@ -180,7 +191,7 @@ namespace Restless.Panama.ViewModel
         /// <returns>A string with http://</returns>
         private string MakeHttp(string s)
         {
-            s = ((!s.Contains("://", System.StringComparison.CurrentCulture)) ? "http://" : string.Empty) + s;
+            s = ((!s.Contains("://", StringComparison.CurrentCulture)) ? "http://" : string.Empty) + s;
             return s;
         }
         #endregion

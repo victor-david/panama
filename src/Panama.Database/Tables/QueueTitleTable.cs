@@ -1,13 +1,9 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
+using Restless.Panama.Database.Core;
 using Restless.Toolkit.Core.Database.SQLite;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 
 namespace Restless.Panama.Database.Tables
 {
@@ -71,7 +67,7 @@ namespace Restless.Panama.Database.Tables
                     /// Title written date. This column gets its value from the <see cref="TitleTable"/>.
                     /// </summary>
                     public const string Written = "JoinTitleWritten";
-                    
+
                     /// <summary>
                     /// Title updated date. This column gets its value from the <see cref="TitleTable"/>.
                     /// </summary>
@@ -104,7 +100,7 @@ namespace Restless.Panama.Database.Tables
         /// </summary>
         public QueueTitleTable() : base(Defs.TableName)
         {
-            
+
         }
         #endregion
 
@@ -150,7 +146,7 @@ namespace Restless.Panama.Database.Tables
         /// <param name="queueId">The queue id</param>
         /// <param name="titleId">The title id</param>
         /// <remarks>
-        /// A title cannot be added to the same queue more than once. 
+        /// A title cannot be added to the same queue more than once.
         /// This method checks whether the title is already in the queue.
         /// If so, the title is ignored.
         /// </remarks>
@@ -173,10 +169,10 @@ namespace Restless.Panama.Database.Tables
         /// <param name="queueId">The queue id</param>
         /// <param name="titles">The titles to add</param>
         /// <remarks>
-        /// A title cannot be added to the same queue more than once. 
+        /// A title cannot be added to the same queue more than once.
         /// This method checks each title to see if it is already in the queue.
         /// If so, the title is ignored.
-        /// </remarks>/// 
+        /// </remarks>///
         public void AddTitles(long queueId, List<TitleRow> titles)
         {
             _ = titles ?? throw new ArgumentNullException(nameof(titles));
@@ -256,6 +252,23 @@ namespace Restless.Panama.Database.Tables
                 row.Delete();
             }
             Save();
+        }
+        #endregion
+
+        /************************************************************************/
+
+        #region Update (Internal)
+        internal override void PerformDataUpdate()
+        {
+            PerformUpdateFor(2, UpdateDates, "Set dates to zeroed time");
+        }
+
+        private void UpdateDates()
+        {
+            foreach (QueueTitleRow item in EnumerateAll().Where(p => p.HasDate))
+            {
+                item.Date = item.Date.Value.ToZero();
+            }
         }
         #endregion
 

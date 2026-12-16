@@ -75,6 +75,15 @@ namespace Restless.Panama.Database.Tables
             get => GetString(Columns.Notes);
             set => SetValue(Columns.Notes, value);
         }
+
+        /// <summary>
+        /// Gets or sets whether the record is active.
+        /// </summary>
+        public bool Active
+        {
+            get => GetBoolean(Columns.Active);
+            set => SetValue(Columns.Active, value);
+        }
         #endregion
 
         /************************************************************************/
@@ -118,6 +127,19 @@ namespace Restless.Panama.Database.Tables
         public override string ToString()
         {
             return $"{nameof(SelfPublishedRow)} {Id} {PublisherName}";
+        }
+        #endregion
+
+        /************************************************************************/
+
+        #region Internal methods
+        internal object GetDataPublishedValue()
+        {
+            if (Published.HasValue)
+            {
+                return Published;
+            }
+            return DBNull.Value;
         }
         #endregion
     }

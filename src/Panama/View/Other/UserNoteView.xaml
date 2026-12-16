@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:tk="http://schemas.restless.toolkit.com/2021"
     xmlns:core="clr-namespace:Restless.Panama.Core"
-    xmlns:r="clr-namespace:Restless.Panama.Resources"
+    xmlns:r="clr-namespace:Restless.Panama.Resources;assembly=Panama.Resources"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="clr-namespace:Restless.Panama.ViewModel"
@@ -19,49 +19,46 @@
 
         <tk:SplitterGrid.HeaderLeft>
             <StatusBar>
-                <TextBlock Text="{x:Static r:Strings.TextNotes}"/>
-                <!-- no filters for now -->                
+                <TextBlock Text="{x:Static r:Text.Notes}"/>
+                <!-- no filters for now -->
             </StatusBar>
         </tk:SplitterGrid.HeaderLeft>
 
         <tk:SplitterGrid.HeaderRight>
             <StatusBar>
-                <TextBlock
-                    Style="{StaticResource TitleDisplayTextBlockStyle}"
-                    Text="{Binding SelectedNote.Title}"/>                
+                <TextBlock Text="{Binding SelectedNote.Title}"/>
             </StatusBar>
         </tk:SplitterGrid.HeaderRight>
-        
+
         <tk:SplitterGrid.ContentLeft>
             <tk:DataGrid
-                RowHeight="{Binding Config.DataGridRowHeight}"
                 ItemsSource="{Binding ListView}"
                 SelectedItem="{Binding SelectedItem}"
                 tk:DataGridColumns.Columns="{Binding Columns}">
-                
+
                 <DataGrid.ContextMenu>
                     <ContextMenu ItemsSource="{Binding MenuItems}"/>
                 </DataGrid.ContextMenu>
-                
+
             </tk:DataGrid>
         </tk:SplitterGrid.ContentLeft>
 
         <tk:SplitterGrid.ContentRight>
             <DockPanel
                 tk:Property.DefaultDock="Top"
-                Style="{StaticResource DataEntryPanelStyle}"
+                Style="{StaticResource App.Styles.Panel.DataEntry}"
                 Visibility="{Binding EditVisibility}">
 
-                <TextBlock Text="{x:Static r:Strings.TextTitle}"/>
+                <TextBlock Text="{x:Static r:Text.Title}"/>
                 <TextBox Text="{Binding SelectedNote.Title}" />
-                <TextBlock Text="{x:Static r:Strings.TextNote}"/>
-                <TextBox 
-                    Style="{StaticResource TextBoxMultiStretchStyle}"
+                <TextBlock Text="{x:Static r:Text.Note}"/>
+                <TextBox
+                    Style="{StaticResource App.Styles.TextBox.Multiline}"
                     Text="{Binding SelectedNote.Note}"/>
-                
+
             </DockPanel>
         </tk:SplitterGrid.ContentRight>
-        
+
     </tk:SplitterGrid>
 
 </UserControl>

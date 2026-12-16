@@ -1,10 +1,5 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
+using Restless.Panama.Core.Converters;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
 using Restless.Toolkit.Controls;
@@ -50,20 +45,22 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public AuthorViewModel()
         {
-            Columns.Create("Id", TableColumns.Id).MakeFixedWidth(FixedWidth.W042)
+            Columns.Create(Header.Id, TableColumns.Id)
+                .MakeCentered()
+                .MakeFixedWidth(FixedWidth.W042)
                 .MakeInitialSortAscending();
 
-            Columns.CreateResource<BooleanToPathConverter>("R", TableColumns.IsDefault, ResourceKeys.Icon.SquareSmallGreenIconKey)
+            Columns.CreateResource<BooleanToResourceConverter>(Header.DefaultShort, TableColumns.IsDefault, ResourceKeys.Icon.IconSquare)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W028)
-                .AddToolTip(Strings.ToolTipAuthorDefault);
+                .AddToolTip(ToolTip.AuthorDefault);
 
-            Columns.Create("Name", TableColumns.Name);
+            Columns.Create(Header.Name, TableColumns.Name);
 
             /* Context menu items */
-            MenuItems.AddItem(Strings.MenuItemAddAuthor, AddCommand).AddIconResource(ResourceKeys.Icon.PlusIconKey);
+            MenuItems.AddItem(Menu.AddAuthor, AddCommand).AddIconResource(ResourceKeys.Icon.IconAdd);
             MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemDeleteAuthor, DeleteCommand).AddIconResource(ResourceKeys.Icon.XRedIconKey);
+            MenuItems.AddItem(Menu.DeleteAuthor, DeleteCommand).AddIconResource(ResourceKeys.Icon.IconDelete);
         }
         #endregion
 
@@ -88,7 +85,7 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         protected override void RunAddCommand()
         {
-            if (MessageWindow.ShowYesNo(Strings.ConfirmationAddAuthor))
+            if (MessageWindow.ShowContinueCancel(Confirm.AddAuthor))
             {
                 Table.AddDefaultRow();
                 Table.Save();
@@ -107,11 +104,11 @@ namespace Restless.Panama.ViewModel
                 int childRowCount = SelectedRow.GetChildRows(AuthorTable.Defs.Relations.ToTitle).Length;
                 if (childRowCount > 0)
                 {
-                    MessageWindow.ShowError(string.Format(CultureInfo.InvariantCulture, Strings.InvalidOpCannotDeleteAuthor, childRowCount));
+                    MessageWindow.ShowError(string.Format(CultureInfo.InvariantCulture, Error.CannotDeleteAuthor, childRowCount));
                     return;
                 }
 
-                if (MessageWindow.ShowYesNo(Strings.ConfirmationDeleteAuthor))
+                if (MessageWindow.ShowYesNo(Confirm.DeleteAuthor))
                 {
                     DeleteSelectedRow();
                 }

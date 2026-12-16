@@ -1,9 +1,3 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
@@ -49,14 +43,16 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public UserNoteViewModel()
         {
-            Columns.Create("Id", TableColumns.Id).MakeFixedWidth(FixedWidth.W042);
-            Columns.Create("Created", TableColumns.Created).MakeDate();
-            Columns.Create("Title", TableColumns.Title).MakeInitialSortAscending();
+            Columns.Create(Header.Id, TableColumns.Id)
+                .MakeCentered()
+                .MakeFixedWidth(FixedWidth.W042);
+            Columns.Create(Header.Created, TableColumns.Created).MakeDate().MakeInitialSortDescending();
+            Columns.Create(Header.Title, TableColumns.Title);
 
             /* Context menu items */
-            MenuItems.AddItem(Strings.MenuItemAddUserNote, AddCommand).AddIconResource(ResourceKeys.Icon.PlusIconKey);
+            MenuItems.AddItem(Menu.AddUserNote, AddCommand).AddIconResource(ResourceKeys.Icon.IconAdd);
             MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemDeleteNote, DeleteCommand).AddIconResource(ResourceKeys.Icon.XRedIconKey);
+            MenuItems.AddItem(Menu.DeleteNote, DeleteCommand).AddIconResource(ResourceKeys.Icon.IconDelete);
         }
         #endregion
 
@@ -71,7 +67,7 @@ namespace Restless.Panama.ViewModel
 
         protected override int OnDataRowCompare(DataRow item1, DataRow item2)
         {
-            return DataRowCompareString(item1, item2, TableColumns.Title);
+            return DataRowCompareDateTime(item2, item1, TableColumns.Created);
         }
 
         /// <summary>
@@ -89,7 +85,7 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         protected override void RunDeleteCommand()
         {
-            if (IsSelectedRowAccessible && MessageWindow.ShowYesNo(Strings.ConfirmationDeleteUserNote))
+            if (IsSelectedRowAccessible && MessageWindow.ShowYesNo(Confirm.DeleteUserNote))
             {
                 DeleteSelectedRow();
             }

@@ -1,17 +1,10 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
-using Restless.Panama.Database.Core;
+using Restless.Panama.Core.Converters;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
 using Restless.Toolkit.Controls;
 using Restless.Toolkit.Core.Utility;
 using Restless.Toolkit.Mvvm;
-using Restless.Toolkit.Utility;
 using System;
 using System.Data;
 using TableColumns = Restless.Panama.Database.Tables.SelfPublishedTable.Defs.Columns;
@@ -71,24 +64,29 @@ namespace Restless.Panama.ViewModel
         /// <param name="owner">The view model that owns this controller.</param>
         public TitleSelfPublishedController(TitleViewModel owner) : base(owner)
         {
-            Columns.Create("Added", TableColumns.Added)
+
+            Columns.CreateResource<BooleanToResourceConverter>(Header.ActiveShort, TableColumns.Active, ResourceKeys.Icon.IconCheck)
+                .MakeCentered()
+                .MakeFixedWidth(FixedWidth.W028);
+
+            Columns.Create(Header.Added, TableColumns.Added)
                 .MakeDate()
                 .MakeInitialSortDescending();
 
-            Columns.Create("Published", TableColumns.Published)
+            Columns.Create(Header.Published, TableColumns.Published)
                 .MakeDate();
 
-            Columns.Create("Publisher", TableColumns.Joined.SelfPublisher);
+            Columns.Create(Header.Publisher, TableColumns.Joined.SelfPublisher);
 
-            MenuItems.AddItem(Strings.MenuItemAddSelfPublished, AddCommand).AddIconResource(ResourceKeys.Icon.PlusIconKey);
-            MenuItems.AddItem(Strings.MenuItemBrowseToUrlOrClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.ChevronRightIconKey);
+            MenuItems.AddItem(Menu.AddSelfPublished, AddCommand).AddIconResource(ResourceKeys.Icon.IconAdd);
+            MenuItems.AddItem(Menu.BrowseToUrlOrClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.IconOpenWebSite);
             MenuItems.AddSeparator();
             MenuItems.AddItem(
-                Strings.MenuItemClearPublishedDate,
+                Menu.ClearPublishedDate,
                 RelayCommand.Create(RunClearPublishedDateCommand, p => SelectedPublished?.HasPublishedDate ?? false)
-                );
+                ).AddIconResource(ResourceKeys.Icon.IconCalendarClear);
             MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemRemovePublished, DeleteCommand).AddIconResource(ResourceKeys.Icon.XMediumIconKey);
+            MenuItems.AddItem(Menu.RemovePublished, DeleteCommand).AddIconResource(ResourceKeys.Icon.IconDelete);
 
             Commands.Add("ClearPublishedDate", p => PublishedDate = null);
         }
@@ -130,7 +128,7 @@ namespace Restless.Panama.ViewModel
         /// <inheritdoc/>
         protected override void RunDeleteCommand()
         {
-            if (IsSelectedRowAccessible && MessageWindow.ShowContinueCancel(Strings.ConfirmationRemoveTitlePublished))
+            if (IsSelectedRowAccessible && MessageWindow.ShowContinueCancel(Confirm.RemoveTitlePublished))
             {
                 DeleteSelectedRow();
             }
@@ -151,7 +149,7 @@ namespace Restless.Panama.ViewModel
         #region Private methods
         private void RunClearPublishedDateCommand(object parm)
         {
-            if (MessageWindow.ShowContinueCancel(Strings.ConfirmationClearPublishedDate))
+            if (MessageWindow.ShowContinueCancel(Confirm.ClearPublishedDate))
             {
                 PublishedDate = null;
             }

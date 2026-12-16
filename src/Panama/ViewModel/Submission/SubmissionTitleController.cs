@@ -1,10 +1,5 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
+using Restless.Panama.Core.Converters;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
 using Restless.Panama.View;
@@ -53,56 +48,56 @@ namespace Restless.Panama.ViewModel
         /// <param name="owner">The view model that owns this controller.</param>
         public SubmissionTitleController(SubmissionViewModel owner) : base(owner)
         {
-            Columns.Create("Id", TableColumns.Id)
+            Columns.Create(Header.Id, TableColumns.Id)
                 .MakeFixedWidth(FixedWidth.W042);
 
-            Columns.Create("O", TableColumns.Ordering)
+            Columns.Create(Header.OrderingShort, TableColumns.Ordering)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W028)
-                .AddToolTip("Ordering");
+                .AddToolTip(Header.Ordering);
 
-            Columns.CreateResource<Int64ToPathConverter>("S", TableColumns.Status, ResourceKeys.Icon.TitleStatusIconMap)
+            Columns.CreateResource<Int64ToResourceConverter>(Header.StatusShort, TableColumns.Status, ResourceKeys.Icon.GetTitleStatusIconMap())
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W028)
                 .AddToolTip(SubmissionTitleStatusToolTip.Create(this));
 
-            Columns.Create("Title", TableColumns.Joined.Title);
+            Columns.Create(Header.Title, TableColumns.Joined.Title);
 
-            Columns.Create("Written", TableColumns.Joined.Written)
+            Columns.Create(Header.Written, TableColumns.Joined.Written)
                 .MakeDate();
 
             Commands.Add("TitleMoveUp", RunMoveUpCommand, CanRunMoveUpCommand);
             Commands.Add("TitleMoveDown", RunMoveDownCommand, CanRunMoveDownCommand);
             Commands.Add("CopyToClipboard", RunCopyToClipboardCommand);
 
-            MenuItems.AddItem(Strings.MenuItemAddTitleToSubmission, AddCommand)
-                .AddIconResource(ResourceKeys.Icon.PlusIconKey);
+            MenuItems.AddItem(Menu.AddTitleToSubmission, AddCommand)
+                .AddIconResource(ResourceKeys.Icon.IconAdd);
 
             MenuItems.AddSeparator();
 
             MenuItems.AddItem(
-                Strings.MenuItemSetTitleStatusAccepted,
+                Menu.SetTitleStatusAccepted,
                 RelayCommand.Create(RunSetTitleStatusCommand, CanRunSetTitleStatusCommand))
                 .AddCommandParm(SubmissionValues.StatusAccepted)
-                .AddIconResource(ResourceKeys.Icon.SquareSmallGreenIconKey);
+                .AddIconResource(ResourceKeys.Icon.GetTitleStatusIconKey(SubmissionValues.StatusAccepted));
 
             MenuItems.AddItem(
-                Strings.MenuItemSetTitleStatusWithdrawn,
+                Menu.SetTitleStatusWithdrawn,
                 RelayCommand.Create(RunSetTitleStatusCommand, CanRunSetTitleStatusCommand))
                 .AddCommandParm(SubmissionValues.StatusWithdrawn)
-                .AddIconResource(ResourceKeys.Icon.SquareSmallGrayIconKey);
+                .AddIconResource(ResourceKeys.Icon.GetTitleStatusIconKey(SubmissionValues.StatusWithdrawn));
 
             MenuItems.AddItem(
-                Strings.MenuItemSetTitleStatusNone,
+                Menu.SetTitleStatusNone,
                 RelayCommand.Create(RunSetTitleStatusCommand, CanRunSetTitleStatusCommand))
                 .AddCommandParm(SubmissionValues.StatusNotSpecified);
 
             MenuItems.AddSeparator();
 
             MenuItems.AddItem(
-                Strings.MenuItemRemoveTitleFromSubmission, 
+                Menu.RemoveTitleFromSubmission,
                 RelayCommand.Create(RunRemoveTitleFromSubmissionCommand, p => CanRunIfNotLocked()))
-                .AddIconResource(ResourceKeys.Icon.XMediumIconKey);
+                .AddIconResource(ResourceKeys.Icon.IconDelete);
 
             ListView.IsLiveSorting = true;
             ListView.LiveSortingProperties.Add(TableColumns.Ordering);
@@ -208,14 +203,14 @@ namespace Restless.Panama.ViewModel
         private bool CanRunSetTitleStatusCommand(object parm)
         {
             return
-                parm is long status && 
+                parm is long status &&
                 SelectedSubmission != null &&
                 (status != SubmissionValues.StatusAccepted || Owner.SelectedBatch?.ResponseType == ResponseValues.ResponseAccepted);
         }
 
         private void RunRemoveTitleFromSubmissionCommand(object parm)
         {
-            if (MessageWindow.ShowYesNo(Strings.ConfirmationRemoveTitleFromSubmission))
+            if (MessageWindow.ShowYesNo(Confirm.RemoveTitleFromSubmission))
             {
                 DeleteSelectedRow();
             }
@@ -231,7 +226,7 @@ namespace Restless.Panama.ViewModel
                     builder.AppendLine(row.Title);
                 }
                 System.Windows.Clipboard.SetText(builder.ToString());
-                MainWindowViewModel.Instance.CreateNotificationMessage(Strings.ConfirmationTitlesCopiedToClipboard);
+                MainWindowViewModel.Instance.CreateNotificationMessage(Confirm.TitlesCopiedToClipboard);
             });
         }
 

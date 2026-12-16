@@ -1,17 +1,14 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
+using Restless.Panama.Core.Converters;
 using Restless.Panama.Database.Core;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
 using Restless.Panama.View;
 using Restless.Toolkit.Controls;
 using Restless.Toolkit.Core.Utility;
+using Restless.Toolkit.Mvvm;
 using System;
+using System.Windows.Input;
 
 namespace Restless.Panama.ViewModel
 {
@@ -38,6 +35,8 @@ namespace Restless.Panama.ViewModel
             get => operationMessage;
             private set => SetProperty(ref operationMessage, value);
         }
+
+        public ICommand RenameCommand { get; }
         #endregion
 
         /************************************************************************/
@@ -51,21 +50,22 @@ namespace Restless.Panama.ViewModel
         {
             renameItems = new TitleVersionRenameItemCollection();
 
-            Columns.Create("Ver", nameof(TitleVersionRenameItem.Version))
+            Columns.Create(Header.VersionShort, nameof(TitleVersionRenameItem.Version))
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W042);
 
-            Columns.Create<IntegerToCharConverter>("Rev", nameof(TitleVersionRenameItem.RevisionChar))
+            Columns.Create<IntegerToCharConverter>(Header.RevisionShort, nameof(TitleVersionRenameItem.RevisionChar))
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W042);
 
-            Columns.Create("Old name", nameof(TitleVersionRenameItem.OriginalNameDisplay));
-            Columns.Create("New name", nameof(TitleVersionRenameItem.NewNameDisplay));
-            Columns.Create("Status", nameof(TitleVersionRenameItem.Status));
-            Commands.Add("Rename", RunRenameCommand, p => canRename);
+            Columns.Create(Header.OldName, nameof(TitleVersionRenameItem.OriginalNameDisplay));
+            Columns.Create(Header.NewName, nameof(TitleVersionRenameItem.NewNameDisplay));
+            Columns.Create(Header.Status, nameof(TitleVersionRenameItem.Status)).MakeFlexWidth(0.75);
 
             PopulateRenameItems(titleId);
             InitListView(renameItems);
+
+            RenameCommand = RelayCommand.Create(p => RunRenameCommand(), p => canRename);
         }
         #endregion
 
@@ -89,11 +89,9 @@ namespace Restless.Panama.ViewModel
         #region Private methods
         private void PopulateRenameItems(long titleId)
         {
-            TitleRow title  = DatabaseController.Instance.GetTable<TitleTable>().GetSingleRecord(titleId);
-            if (title == null)
-            {
-                throw new InvalidOperationException(Strings.InvalidOpTitleDoesNotExist);
-            }
+            TitleRow title  =
+                DatabaseController.Instance.GetTable<TitleTable>().GetSingleRecord(titleId) ??
+                throw new InvalidOperationException(Error.TitleDoesNotExist);
 
             foreach (TitleVersionRow ver in DatabaseController.Instance.GetTable<TitleVersionTable>().EnumerateVersions(titleId, SortDirection.Ascending))
             {
@@ -102,33 +100,37 @@ namespace Restless.Panama.ViewModel
 
             if (renameItems.Count == 0)
             {
-                OperationMessage = Strings.InvalidOpRenameCandidateListEmpty;
+                OperationMessage = Error.RenameCandidateListEmpty;
                 return;
             }
 
             canRename = false;
 
-            if (!renameItems.AllOriginalExist)
+            if (renameItems.HaveAnyWithOriginalMissing())
             {
-                OperationMessage = Strings.InvalidOpRenameFilesMissing;
+                OperationMessage = Error.RenameFilesMissing;
             }
-            else if (renameItems.AllSame)
+            else if (renameItems.AreAllRenamed())
             {
-                OperationMessage = Strings.InvalidOpRenameAllCandidatesAlreadyRenamed;
+                OperationMessage = Error.RenameAllCandidatesAlreadyRenamed;
+            }
+            else if (renameItems.HaveAnyWithNewExists())
+            {
+                OperationMessage = Error.RenameFilesExist;
             }
             else
             {
-                canRename = true;
+                canRename = renameItems.HaveAnyCanRename();
             }
         }
 
-        private void RunRenameCommand(object parm)
+        private void RunRenameCommand()
         {
             Execution.TryCatch(() =>
             {
                 renameItems.Rename();
                 DatabaseController.Instance.GetTable<TitleVersionTable>().Save();
-                OperationMessage = Strings.ConfirmationAllVersionFilesRenamed;
+                OperationMessage = Confirm.AllVersionFilesRenamed;
                 canRename = false;
             });
         }

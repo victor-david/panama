@@ -1,9 +1,3 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
@@ -51,18 +45,19 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public TagViewModel()
         {
-            DisplayName = Strings.MenuItemTags;
-            Columns.Create("Id", TableColumns.Id).MakeFixedWidth(FixedWidth.W042);
-            Columns.Create("Tag", TableColumns.Tag).MakeInitialSortAscending();
-            Columns.Create("Description", TableColumns.Description).MakeFlexWidth(2.5);
-            Columns.Create("Usage", TableColumns.Calculated.UsageCount)
+            Columns.Create(Header.Id, TableColumns.Id)
+                .MakeCentered()
+                .MakeFixedWidth(FixedWidth.W042);
+            Columns.Create(Header.Tag, TableColumns.Tag).MakeInitialSortAscending();
+            Columns.Create(Header.Description, TableColumns.Description).MakeFlexWidth(2.5);
+            Columns.Create(Header.Usage, TableColumns.Calculated.UsageCount)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W076);
 
             /* Context menu items */
-            MenuItems.AddItem(Strings.CommandAddTag, AddCommand).AddIconResource(ResourceKeys.Icon.PlusIconKey);
+            MenuItems.AddItem(Menu.AddTag, AddCommand).AddIconResource(ResourceKeys.Icon.IconAdd);
             MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemDeleteTag, DeleteCommand).AddIconResource(ResourceKeys.Icon.XRedIconKey);
+            MenuItems.AddItem(Menu.DeleteTag, DeleteCommand).AddIconResource(ResourceKeys.Icon.IconDelete);
 
             AddCommand.Supported = CommandSupported.Yes;
 
@@ -106,13 +101,12 @@ namespace Restless.Panama.ViewModel
             int childRowCount = SelectedRow.GetChildRows(TagTable.Defs.Relations.ToTitleTag).Length;
             if (childRowCount > 0)
             {
-                MessageWindow.ShowError(string.Format(CultureInfo.InvariantCulture, Strings.InvalidOpCannotDeleteTag, childRowCount));
+                MessageWindow.ShowError(string.Format(CultureInfo.InvariantCulture, Error.CannotDeleteTag, childRowCount));
                 return;
             }
-            if (MessageWindow.ShowYesNo(Strings.ConfirmationDeleteTag))
+            if (MessageWindow.ShowYesNo(Confirm.DeleteTag))
             {
-                SelectedRow.Delete();
-                Table.Save();
+                DeleteSelectedRow();
             }
         }
         #endregion

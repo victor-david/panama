@@ -1,17 +1,11 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
-using Restless.Panama.Database.Core;
 using Restless.Panama.Database.Tables;
-using Restless.Panama.Utility;
+using Restless.Panama.Resources;
 using Restless.Toolkit.Controls;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
@@ -21,12 +15,11 @@ namespace Restless.Panama.ViewModel
     /// <summary>
     /// Provides the display and selection logic for the <see cref="View.TitleConfirmWindow"/>.
     /// </summary>
-    public class TitleConfirmWindowViewModel : DataViewModel<TitleSubmission>, IWindowOwner
+    public class TitleConfirmWindowViewModel : DataViewModel<TitleSubmission>, IWindow
     {
         #region Private
         private readonly SubmissionBatchRow submissionBatch;
         private readonly ObservableCollection<TitleSubmission> titles;
-        private SubmissionBatchTable SubmissionBatchTable => DatabaseController.Instance.GetTable<SubmissionBatchTable>();
         #endregion
 
         /************************************************************************/
@@ -35,12 +28,27 @@ namespace Restless.Panama.ViewModel
         /// <summary>
         /// Gets or sets the window owner. Set in <see cref="WindowFactory"/>
         /// </summary>
-        public Window WindowOwner { get; set; }
+        public Window Window { get; set; }
 
         /// <summary>
         /// Gets or sets a command to close the window. Set in <see cref="WindowFactory"/>
         /// </summary>
         public ICommand CloseWindowCommand { get; set; }
+
+        /// <summary>
+        /// Called when the window is closing. Established in <see cref="WindowFactory"/>
+        /// </summary>
+        /// <param name="e">The event args</param>
+        public void OnWindowClosing(CancelEventArgs e)
+        {
+        }
+
+        /// <summary>
+        /// Called when the window has closed. Established in <see cref="WindowFactory"/>
+        /// </summary>
+        public void OnWindowClosed()
+        {
+        }
         #endregion
 
         /************************************************************************/
@@ -53,14 +61,17 @@ namespace Restless.Panama.ViewModel
         {
             this.submissionBatch = submissionBatch ?? throw new ArgumentNullException(nameof(submissionBatch));
 
-            Throw.IfNull(selectedTitles);
+            ArgumentNullException.ThrowIfNull(selectedTitles);
 
-            Columns.Create("Id", nameof(TitleSubmission.Id))
+            Columns.Create(Header.Id, nameof(TitleSubmission.Id))
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W042);
 
-            Columns.Create("Title", nameof(TitleSubmission.Title));
-            Columns.Create("Status", nameof(TitleSubmission.StatusString)).MakeFlexWidth(1.5);
+            Columns.Create(Header.Title, nameof(TitleSubmission.Title))
+                .MakeFlexWidth(1.5)
+                .MakeInitialSortAscending();
+
+            Columns.Create(Header.Status, nameof(TitleSubmission.StatusString));
 
             Commands.Add("Confirm", RunConfirmCommand);
 
@@ -98,7 +109,7 @@ namespace Restless.Panama.ViewModel
         #region Private methods
         private void RunConfirmCommand(object parm)
         {
-            WindowOwner.DialogResult = true;
+            Window.DialogResult = true;
             CloseWindowCommand.Execute(null);
         }
 

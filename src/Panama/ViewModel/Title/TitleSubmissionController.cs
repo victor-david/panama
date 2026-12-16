@@ -1,13 +1,8 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
-using Restless.Panama.Database.Core;
+using Restless.Panama.Core.Converters;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
+using Restless.Panama.View;
 using Restless.Toolkit.Controls;
 using System.Data;
 using TableColumns = Restless.Panama.Database.Tables.SubmissionTable.Defs.Columns;
@@ -20,7 +15,6 @@ namespace Restless.Panama.ViewModel
     public class TitleSubmissionController : BaseController<TitleViewModel, SubmissionTable>
     {
         #region Private
-        private SubmissionBatchTable SubmissionBatchTable => DatabaseController.Instance.GetTable<SubmissionBatchTable>();
         private SubmissionBatchRow selectedBatch;
         private SubmissionRow selectedSubmission;
         #endregion
@@ -56,26 +50,32 @@ namespace Restless.Panama.ViewModel
         /// <param name="owner">The view model that owns this controller.</param>
         public TitleSubmissionController(TitleViewModel owner) : base(owner)
         {
-            Columns.Create("Id", TableColumns.TitleId)
+            Columns.Create(Header.Id, TableColumns.TitleId)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W042);
 
-            Columns.CreateResource<Int64ToPathConverter>("S", TableColumns.Status, ResourceKeys.Icon.TitleStatusIconMap)
+            Columns.CreateResource<Int64ToResourceConverter>(Header.StatusShort, TableColumns.Status, ResourceKeys.Icon.GetTitleStatusIconMap())
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W028)
-                .AddToolTip(LocalResources.Get(ResourceKeys.ToolTip.SubmissionTitleStatusToolTip));
+                .AddToolTip(SubmissionTitleStatusToolTip.Create(this));
 
-            Columns.Create("Submitted", TableColumns.Joined.Submitted)
+            Columns.Create(Header.Submitted, TableColumns.Joined.Submitted)
                 .MakeDate()
                 .MakeInitialSortDescending();
 
-            Columns.CreateResource<BooleanToPathConverter>("E", TableColumns.Joined.PublisherExclusive, ResourceKeys.Icon.SquareSmallRedIconKey)
+            Columns.CreateResource<BooleanToResourceConverter>(Header.ExclusiveShort, TableColumns.Joined.PublisherExclusive, ResourceKeys.Icon.IconCheck)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W028)
-                .AddToolTip(Strings.ToolTipPublisherExclusive);
+                .AddToolTip(ToolTip.PublisherExclusive);
 
-            Columns.Create("Publisher", TableColumns.Joined.Publisher);
-            Columns.Create("Response", TableColumns.Joined.ResponseTypeName);
+
+            Columns.CreateResource<BooleanToResourceConverter>(Header.PayingShort, TableColumns.Joined.PublisherPaying, ResourceKeys.Icon.IconCheck)
+                .MakeCentered()
+                .MakeFixedWidth(FixedWidth.W028)
+                .AddToolTip(ToolTip.PublisherPay);
+
+            Columns.Create(Header.Publisher, TableColumns.Joined.Publisher);
+            Columns.Create(Header.Response, TableColumns.Joined.ResponseTypeName);
         }
         #endregion
 

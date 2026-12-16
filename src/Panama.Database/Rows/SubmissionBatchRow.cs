@@ -1,7 +1,6 @@
-﻿using Restless.Toolkit.Core.Database.SQLite;
+﻿using Restless.Panama.Database.Core;
 using System;
 using System.Data;
-using System.Globalization;
 using Columns = Restless.Panama.Database.Tables.SubmissionBatchTable.Defs.Columns;
 
 namespace Restless.Panama.Database.Tables
@@ -9,14 +8,8 @@ namespace Restless.Panama.Database.Tables
     /// <summary>
     /// Encapsulates a single row from the <see cref="SubmissionBatchTable"/>
     /// </summary>
-    public class SubmissionBatchRow : RowObjectBase<SubmissionBatchTable>
+    public class SubmissionBatchRow : DateRowObject<SubmissionBatchTable>
     {
-        #region Private
-        private string dateFormat;
-        #endregion
-
-        /************************************************************************/
-
         #region Properties
         /// <summary>
         /// Gets the record id.
@@ -27,7 +20,7 @@ namespace Restless.Panama.Database.Tables
         /// Gets the publisher id.
         /// </summary>
         public long PublisherId
-        { 
+        {
             get => GetInt64(Columns.PublisherId);
             private set => SetValue(Columns.PublisherId, value);
         }
@@ -78,21 +71,23 @@ namespace Restless.Panama.Database.Tables
         }
 
         /// <summary>
-        /// Gets or sets the submission date
+        /// Gets or sets the submission date.
+        /// When set, invokes property changed on <see cref="SubmittedFormatted"/>.
         /// </summary>
         public DateTime Submitted
         {
             get => GetDateTime(Columns.Submitted);
-            set => SetValue(Columns.Submitted, value);
+            set => SetDateValue(Columns.Submitted, value, nameof(SubmittedFormatted));
         }
 
         /// <summary>
-        /// Gets or sets the response date
+        /// Gets or sets the response date.
+        /// When set, invokes property changed on <see cref="ResponseFormatted"/>.
         /// </summary>
         public DateTime? Response
         {
             get => GetNullableDateTime(Columns.Response);
-            set => SetValue(Columns.Response, value);
+            set => SetDateValue(Columns.Response, value, nameof(ResponseFormatted));
         }
 
         /// <summary>
@@ -114,14 +109,28 @@ namespace Restless.Panama.Database.Tables
         }
 
         /// <summary>
-        /// Gets a formatted value for <see cref="Submitted"/> converted to local time.
+        /// Gets or sets cover letter
         /// </summary>
-        public string SubmittedLocal => Submitted.ToLocalTime().ToString(dateFormat, CultureInfo.InvariantCulture);
+        public string Cover
+        {
+            get => GetString(Columns.Cover);
+            set => SetValue(Columns.Cover, value);
+        }
 
         /// <summary>
-        /// Gets a formatted value for <see cref="Response"/> converted to local time.
+        /// Gets a boolean value that indicates if <see cref="Response"/> has a value
         /// </summary>
-        public string ResponseLocal => Response?.ToLocalTime().ToString(dateFormat, CultureInfo.InvariantCulture) ?? "--";
+        public bool HasResponseDate => Response != null;
+
+        /// <summary>
+        /// Gets a formatted value for <see cref="Submitted"/>.
+        /// </summary>
+        public string SubmittedFormatted => GetFormattedDate(Submitted);
+
+        /// <summary>
+        /// Gets a formatted value for <see cref="Response"/>.
+        /// </summary>
+        public string ResponseFormatted => GetFormattedDate(Response);
 
         /// <summary>
         /// Gets the response type descriptive name
@@ -153,7 +162,6 @@ namespace Restless.Panama.Database.Tables
         /// <param name="row">The data row</param>
         private SubmissionBatchRow(DataRow row) : base(row)
         {
-            dateFormat = "MMM dd, yyyy";
         }
 
         /// <summary>
@@ -186,23 +194,11 @@ namespace Restless.Panama.Database.Tables
                 IsOnline = false,
                 IsContest = false,
                 IsLocked = false,
-                Submitted = Utility.GetUtcNowZero(),
+                Submitted = Utility.GetNowZero(),
                 Response = null,
                 ResponseType = ResponseTable.Defs.Values.NoResponse,
                 Notes = null
             };
-        }
-
-        /// <summary>
-        /// Sets the date format used for <see cref="DateLocal"/>
-        /// </summary>
-        /// <param name="value"></param>
-        public void SetDateFormat(string value)
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                dateFormat = value;
-            }
         }
 
         /// <summary>

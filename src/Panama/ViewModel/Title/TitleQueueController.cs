@@ -1,4 +1,5 @@
-﻿using Restless.Panama.Database.Tables;
+﻿using Restless.Panama.Core;
+using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
 using Restless.Toolkit.Controls;
 using System.Data;
@@ -33,12 +34,12 @@ namespace Restless.Panama.ViewModel
         /// <param name="owner">The view model that owns this controller.</param>
         public TitleQueueController(TitleViewModel owner) : base(owner)
         {
-            Columns.Create("Queue", TableColumns.Joined.QueueName)
+            Columns.Create(Header.Queue, TableColumns.Joined.QueueName)
                 .MakeInitialSortAscending();
 
-            Columns.Create("Status", TableColumns.Joined.Status);
+            Columns.Create(Header.Status, TableColumns.Joined.Status);
 
-            MenuItems.AddItem(Strings.MenuItemRemoveFromQueue, DeleteCommand).AddIconResource(ResourceKeys.Icon.XMediumIconKey);
+            MenuItems.AddItem(Menu.RemoveFromQueue, DeleteCommand).AddIconResource(ResourceKeys.Icon.IconDelete);
         }
         #endregion
 
@@ -67,7 +68,7 @@ namespace Restless.Panama.ViewModel
         /// <inheritdoc/>
         protected override void RunDeleteCommand()
         {
-            if (IsSelectedRowAccessible && MessageWindow.ShowContinueCancel(Strings.ConfirmationRemoveTitleFromQueue))
+            if (IsSelectedRowAccessible && MessageWindow.ShowContinueCancel(Confirm.RemoveTitleFromQueue))
             {
                 SelectedQueue.Row.Delete();
                 Table.Save();

@@ -1,9 +1,3 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
@@ -53,19 +47,22 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public LinkViewModel()
         {
-            DisplayName = Strings.CommandLink;
-            Columns.Create("Id", TableColumns.Id).MakeFixedWidth(FixedWidth.W042);
-            Columns.Create("Added", TableColumns.Added).MakeDate();
-            Columns.Create("Name", TableColumns.Name).MakeInitialSortAscending();
-            Columns.Create("Url", TableColumns.Url).MakeFlexWidth(2.5);
-            Columns.Create("Note", TableColumns.Notes).MakeSingleLine();
+            DisplayName = Header.Links;
+            Columns.Create(Header.Id, TableColumns.Id)
+                .MakeCentered()
+                .MakeFixedWidth(FixedWidth.W042);
+
+            Columns.Create(Header.Added, TableColumns.Added).MakeDate();
+            Columns.Create(Header.Name, TableColumns.Name).MakeInitialSortAscending();
+            Columns.Create(Header.Url, TableColumns.Url).MakeFlexWidth(2.5);
+            Columns.Create(Header.Note, TableColumns.Notes).MakeSingleLine();
 
             /* Context menu items */
-            MenuItems.AddItem(Strings.MenuItemAddLink, AddCommand).AddIconResource(ResourceKeys.Icon.PlusIconKey);
+            MenuItems.AddItem(Menu.AddLink, AddCommand).AddIconResource(ResourceKeys.Icon.IconAdd);
             MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemBrowseToUrlOrClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.ChevronRightIconKey);
+            MenuItems.AddItem(Menu.BrowseToUrlOrClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.IconOpenWebSite);
             MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemDeleteLink, DeleteCommand).AddIconResource(ResourceKeys.Icon.XRedIconKey);
+            MenuItems.AddItem(Menu.DeleteLink, DeleteCommand).AddIconResource(ResourceKeys.Icon.IconDelete);
         }
         #endregion
 
@@ -100,7 +97,7 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         protected override void RunDeleteCommand()
         {
-            if (IsSelectedRowAccessible && MessageWindow.ShowYesNo(Strings.ConfirmationDeleteLink))
+            if (IsSelectedRowAccessible && MessageWindow.ShowYesNo(Confirm.DeleteLink))
             {
                 DeleteSelectedRow();
             }

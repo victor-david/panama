@@ -1,9 +1,3 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
@@ -60,24 +54,24 @@ namespace Restless.Panama.ViewModel
         /// <param name="owner">The view model that owns this controller.</param>
         public SubmissionMessageController(SubmissionViewModel owner) : base(owner)
         {
-            Columns.Create("Id", TableColumns.Id).MakeFixedWidth(FixedWidth.W042);
-            Columns.Create("Date", TableColumns.MessageDate)
+            Columns.Create(Header.Id, TableColumns.Id).MakeFixedWidth(FixedWidth.W042);
+            Columns.Create(Header.Date, TableColumns.MessageDate)
                 .MakeDate()
                 .MakeInitialSortDescending();
 
-            Columns.Create("Type", TableColumns.Protocol).MakeFixedWidth(FixedWidth.W048);
-            Columns.Create("Subject", TableColumns.Display);
-           
-            MenuItems.AddItem(Strings.MenuItemAddSubmissionMessage, AddCommand)
-                .AddIconResource(ResourceKeys.Icon.PlusIconKey);
+            Columns.Create(Header.Type, TableColumns.Protocol).MakeFixedWidth(FixedWidth.W048);
+            Columns.Create(Header.Subject, TableColumns.Display);
 
-            MenuItems.AddItem(Strings.MenuItemOpenItemOrDoubleClick, OpenRowCommand)
-                .AddIconResource(ResourceKeys.Icon.ChevronRightIconKey);
+            MenuItems.AddItem(Menu.AddSubmissionMessage, AddCommand)
+                .AddIconResource(ResourceKeys.Icon.IconAdd);
+
+            MenuItems.AddItem(Menu.OpenItemOrDoubleClick, OpenRowCommand)
+                .AddIconResource(ResourceKeys.Icon.IconOpenWebSite);
 
             MenuItems.AddSeparator();
 
-            MenuItems.AddItem(Strings.MenuItemRemoveSubmissionMessage, DeleteCommand)
-                .AddIconResource(ResourceKeys.Icon.XMediumIconKey);
+            MenuItems.AddItem(Menu.RemoveSubmissionMessage, DeleteCommand)
+                .AddIconResource(ResourceKeys.Icon.IconDelete);
         }
         #endregion
 
@@ -121,7 +115,7 @@ namespace Restless.Panama.ViewModel
         /// <inheritdoc/>
         protected override void RunDeleteCommand()
         {
-            if (SelectedRow != null && MessageWindow.ShowYesNo(Strings.ConfirmationRemoveSubmissionMessage))
+            if (SelectedRow != null && MessageWindow.ShowYesNo(Confirm.RemoveSubmissionMessage))
             {
                 DeleteSelectedRow();
             }
@@ -152,7 +146,7 @@ namespace Restless.Panama.ViewModel
             {
                 if (!Directory.Exists(Config.Instance.FolderSubmissionMessage))
                 {
-                    throw new IOException(Strings.InvalidOpSubmissionMessageFolderNotSet);
+                    throw new IOException(Error.SubmissionMessageFolderNotSet);
                 }
 
                 if (WindowFactory.SubmissionMessageSelect.Create().GetMessages() is List<MimeKitMessage> messages)
@@ -191,7 +185,7 @@ namespace Restless.Panama.ViewModel
                         return StringClean.Clean(SelectedMessage.Body, StringCleanOptions.RemoveHtml);
 
                     case TableValues.Protocol.Mapi:
-                        return Strings.InvalidOpCannotDisplayMapi;
+                        return Error.CannotDisplayMapi;
 
                     case TableValues.Protocol.FileSystem:
                         string file = SelectedMessage.EntryId;

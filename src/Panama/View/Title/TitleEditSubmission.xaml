@@ -2,64 +2,61 @@
     x:Class="Restless.Panama.View.TitleEditSubmission"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:tk="http://schemas.restless.toolkit.com/2021"
-    xmlns:r="clr-namespace:Restless.Panama.Resources"
-    xmlns:vm="clr-namespace:Restless.Panama.ViewModel" 
+    xmlns:r="clr-namespace:Restless.Panama.Resources;assembly=Panama.Resources"
+    xmlns:vm="clr-namespace:Restless.Panama.ViewModel"
     d:DataContext="{d:DesignInstance Type=vm:TitleViewModel}"
     mc:Ignorable="d"
     tk:Property.RowHeights="*,*"
     d:DesignHeight="450" d:DesignWidth="400">
 
     <tk:DataGrid
+        Margin="{DynamicResource App.Layout.Margin.Control.Stacked}"
         ItemsSource="{Binding Submissions.ListView}"
         SelectedItem="{Binding Submissions.SelectedItem}"
         tk:DataGridColumns.Columns="{Binding Submissions.Columns}"/>
-    
+
     <TextBlock
-            Style="{StaticResource TextBlockZeroResultStyle}"
-            tk:Property.IsCollapsed="{Binding Submissions.HaveItems}"
-            Text="{x:Static r:Strings.TextNoTitleSubmissions}"/>
+        Style="{StaticResource App.Styles.TextBlock.ZeroResult}"
+        tk:Property.IsCollapsed="{Binding Submissions.HaveItems}"
+        Text="{x:Static r:Text.NoTitleSubmissions}"/>
 
-    <HeaderedContentControl
+    <Grid
         Grid.Row="1"
-        Margin="0,5,0,0"
         Visibility="{Binding Submissions.EditVisibility}"
-        Header="{Binding Submissions.SelectedBatch.PublisherName}">
+        tk:Property.RowHeights="Auto,*">
 
-        <HeaderedContentControl.Resources>
-            <Style TargetType="tk:LineItem">
-                <Setter Property="Margin" Value="4"/>
-                <Setter Property="ItemForeground" Value="{StaticResource DefaultForegroundBrush}"/>
-                <Setter Property="ValueForeground" Value="{StaticResource DarkForegroundBrush}"/>
-                <Setter Property="ItemDisplayWidth" Value="80"/>
-                <Setter Property="ItemVerticalAlignment" Value="Top"/>
-                <Setter Property="ValueVerticalAlignment" Value="Top"/>
-            </Style>
-        </HeaderedContentControl.Resources>
-        
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StatusBar>
+            <TextBlock Text="{Binding Submissions.SelectedBatch.PublisherName}"/>
+        </StatusBar>
+
+        <ScrollViewer Grid.Row="1" Margin="5" VerticalScrollBarVisibility="Auto">
             <StackPanel>
+                <StackPanel.Resources>
+                    <Style TargetType="tk:LineItem" BasedOn="{StaticResource App.Styles.LineItem}">
+                        <Setter Property="Margin" Value="{DynamicResource App.Layout.Margin.Control.Stacked}"/>
+                        <Setter Property="ItemDisplayWidth" Value="80"/>
+                    </Style>
+                </StackPanel.Resources>
 
                 <tk:LineItem
-                    Item="Submitted"
-                    Value="{Binding Submissions.SelectedBatch.SubmittedLocal}"/>
+                    Item="{x:Static r:Header.Submitted}"
+                    Value="{Binding Submissions.SelectedBatch.SubmittedFormatted}"/>
 
                 <tk:LineItem
-                    Item="Response"
-                    Value="{Binding Submissions.SelectedBatch.ResponseLocal}"/>
+                    Item="{x:Static r:Header.Response}"
+                    Value="{Binding Submissions.SelectedBatch.ResponseFormatted}"/>
 
                 <tk:LineItem
-                    Item="Type"
+                    Item="{x:Static r:Header.Type}"
                     Value="{Binding Submissions.SelectedBatch.ResponseTypeName}"/>
 
                 <tk:LineItem
-                    Item="Note"
+                    Item="{x:Static r:Header.Note}"
                     Value="{Binding Submissions.SelectedBatch.Notes}"/>
-
             </StackPanel>
         </ScrollViewer>
-    </HeaderedContentControl>
-
+    </Grid>
 </Grid>

@@ -1,4 +1,4 @@
-﻿namespace Restless.Panama.Core
+﻿namespace Restless.Panama.Core.Filter
 {
     /// <summary>
     /// Provides an enumeration of publisher row filter types
@@ -33,6 +33,10 @@
         /// Publisher is flagged as a paying market
         /// </summary>
         Paying,
+        /// <summary>
+        /// Publisher has zero submissions
+        /// </summary>
+        Never,
         /// <summary>
         /// Publisher is flagged as a goner
         /// </summary>

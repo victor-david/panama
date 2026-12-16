@@ -1,14 +1,6 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
-using Restless.Toolkit.Core.Database.SQLite;
+using Restless.Panama.Database.Core;
 using System;
-using System.ComponentModel;
 using System.Data;
-using System.Globalization;
 using Columns = Restless.Panama.Database.Tables.TitleTable.Defs.Columns;
 
 namespace Restless.Panama.Database.Tables
@@ -46,11 +38,12 @@ namespace Restless.Panama.Database.Tables
 
         /// <summary>
         /// Gets or sets the written date/time value.
+        /// When set, invokes property changed on <see cref="WrittenFormatted"/>.
         /// </summary>
         public DateTime Written
         {
             get => GetDateTime(Columns.Written);
-            set => SetValue(Columns.Written, value);
+            set => SetDateValue(Columns.Written, value, nameof(WrittenFormatted));
         }
 
         /// <summary>
@@ -90,9 +83,9 @@ namespace Restless.Panama.Database.Tables
         }
 
         /// <summary>
-        /// Gets a formatted value for <see cref="Written"/> converted to local time.
+        /// Gets a formatted value for <see cref="Written"/>.
         /// </summary>
-        public string WrittenLocal => Written.ToLocalTime().ToString(DateFormat, CultureInfo.InvariantCulture);
+        public string WrittenFormatted => GetFormattedDate(Written);
         #endregion
 
         /************************************************************************/
@@ -135,19 +128,6 @@ namespace Restless.Panama.Database.Tables
         public override string ToString()
         {
             return $"{nameof(TitleRow)} {Id} {Title}";
-        }
-        #endregion
-
-        /************************************************************************/
-
-        #region Protected methods
-        /// <inheritdoc/>
-        protected override void OnSetValue(string columnName, object value)
-        {
-            if (columnName == Columns.Written)
-            {
-                InvokePropertyChanged(nameof(WrittenLocal));
-            }
         }
         #endregion
     }

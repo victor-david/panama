@@ -41,30 +41,30 @@ namespace Restless.Panama.ViewModel
         /// <param name="owner">The view model that owns this controller.</param>
         public TitleRelatedController(TitleViewModel owner) : base(owner)
         {
-            Columns.Create("Id", TableColumns.RelatedId)
+            Columns.Create(Header.Id, TableColumns.RelatedId)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W042);
 
-            Columns.Create("Title", TableColumns.Joined.Title)
+            Columns.Create(Header.Title, TableColumns.Joined.Title)
                 .MakeInitialSortAscending();
 
-            Columns.Create("Written", TableColumns.Joined.Written).MakeDate();
+            Columns.Create(Header.Written, TableColumns.Joined.Written).MakeDate();
 
-            Columns.Create("Updated", TableColumns.Joined.Updated)
+            Columns.Create(Header.Updated, TableColumns.Joined.Updated)
                 .MakeDate()
-                .AddToolTip(Strings.TooltipTitleUpdated);
+                .AddToolTip(ToolTip.TitleUpdated);
 
-            Columns.Create("WC", TableColumns.Joined.LatestVersionWordCount)
+            Columns.Create(Header.WordCountShort, TableColumns.Joined.LatestVersionWordCount)
                 .MakeFixedWidth(FixedWidth.W042)
-                .AddToolTip(Strings.TooltipTitleWordCount);
+                .AddToolTip(ToolTip.TitleWordCount);
 
-            MenuItems.AddItem(Strings.MenuItemAddRelated, AddCommand).AddIconResource(ResourceKeys.Icon.PlusIconKey);
-            MenuItems.AddItem(Strings.MenuItemOpenTitleOrDoubleClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.ChevronRightIconKey);
+            MenuItems.AddItem(Menu.AddRelated, AddCommand).AddIconResource(ResourceKeys.Icon.IconAdd);
+            MenuItems.AddItem(Menu.OpenTitleOrDoubleClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.IconOpenWebSite);
             MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemFilterTitleListToRelated, RelayCommand.Create(RunFilterToRelatedCommand, p => !ListView.IsEmpty))
-                .AddIconResource(ResourceKeys.Icon.FilterIconKey);
+            MenuItems.AddItem(Menu.FilterTitleListToRelated, RelayCommand.Create(RunFilterToRelatedCommand, p => !ListView.IsEmpty))
+                .AddIconResource(ResourceKeys.Icon.IconFilter);
             MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemRemoveRelated, DeleteCommand).AddIconResource(ResourceKeys.Icon.XMediumIconKey);
+            MenuItems.AddItem(Menu.RemoveRelated, DeleteCommand).AddIconResource(ResourceKeys.Icon.IconDelete);
         }
         #endregion
 
@@ -104,7 +104,7 @@ namespace Restless.Panama.ViewModel
         /// <inheritdoc/>
         protected override void RunDeleteCommand()
         {
-            if (IsSelectedRowAccessible && MessageWindow.ShowContinueCancel(Strings.ConfirmationRemoveRelatedTitle))
+            if (IsSelectedRowAccessible && MessageWindow.ShowContinueCancel(Confirm.RemoveRelatedTitle))
             {
                 Table.RemoveIfExist(Owner?.SelectedTitle?.Id ?? 0, SelectedRelated.RelatedId);
                 ListView.Refresh();

@@ -1,9 +1,4 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
+using Restless.Panama.Database.Core;
 using Restless.Toolkit.Core.Database.SQLite;
 using System;
 using System.Collections.Generic;
@@ -84,7 +79,7 @@ namespace Restless.Panama.Database.Tables
                     public const string Submitted = "JoinBatchSubmitted";
 
                     /// <summary>
-                    /// The name of the column that holds the calculated submission date. 
+                    /// The name of the column that holds the calculated submission date.
                     /// This column is used for custom sorting.
                     /// </summary>
                     public const string SubmittedCalc = "JoinBatchSubmittedCalc";
@@ -108,6 +103,11 @@ namespace Restless.Panama.Database.Tables
                     /// The name of the publisher exclusive column.
                     /// </summary>
                     public const string PublisherExclusive = "JoinToJoinPubExclusive";
+
+                    /// <summary>
+                    /// The name of the publisher paying column.
+                    /// </summary>
+                    public const string PublisherPaying = "JoinToJoinPubPaying";
 
                     /// <summary>
                     /// The name of the column that holds the name of the response for the submission batch.
@@ -186,7 +186,19 @@ namespace Restless.Panama.Database.Tables
         }
 
         /// <summary>
-        /// Provides an enumerable that enumerates all record with the specified batch in order of ordering.
+        /// Provides an enumerable that enumerates all records.
+        /// </summary>
+        /// <returns>An enumerable</returns>
+        public IEnumerable<SubmissionRow> EnumerateAll()
+        {
+            foreach (DataRow row in EnumerateRows())
+            {
+                yield return SubmissionRow.Create(row);
+            }
+        }
+
+        /// <summary>
+        /// Provides an enumerable that enumerates all records with the specified batch in order of ordering.
         /// </summary>
         /// <param name="batchId">The batch id</param>
         /// <returns>An enumerable</returns>
@@ -212,7 +224,7 @@ namespace Restless.Panama.Database.Tables
                 row[Defs.Columns.TitleId] = titleId;
                 row[Defs.Columns.Ordering] = NextOrdering(batchId);
                 row[Defs.Columns.Status] = Defs.Values.StatusNotSpecified;
-                row[Defs.Columns.Added] = DateTime.UtcNow;
+                row[Defs.Columns.Added] = DateTime.Now.ToZero();
                 Rows.Add(row);
                 Save();
             }
@@ -301,13 +313,13 @@ namespace Restless.Panama.Database.Tables
             CreateChildToParentColumn(Defs.Columns.Joined.Title, TitleTable.Defs.Relations.ToSubmission, TitleTable.Defs.Columns.Title);
             CreateChildToParentColumn<DateTime>(Defs.Columns.Joined.Written, TitleTable.Defs.Relations.ToSubmission, TitleTable.Defs.Columns.Written);
             CreateChildToParentColumn<DateTime>(Defs.Columns.Joined.Submitted, SubmissionBatchTable.Defs.Relations.ToSubmission, SubmissionBatchTable.Defs.Columns.Submitted);
-            // CreateChildToParentColumn<DateTime>(Defs.Columns.Joined.SubmittedCalc, SubmissionBatchTable.Defs.Relations.ToSubmission, SubmissionBatchTable.Defs.Columns.Calculated.Submitted);
 
             CreateExpressionColumn<long>(Defs.Columns.Calculated.CurrentSubCount, string.Format("IIF(Parent({0}).{1} IS NULL, 1, 0)", SubmissionBatchTable.Defs.Relations.ToSubmission, SubmissionBatchTable.Defs.Columns.Response));
             CreateChildToParentColumn<DateTime>(Defs.Columns.Joined.Response, SubmissionBatchTable.Defs.Relations.ToSubmission, SubmissionBatchTable.Defs.Columns.Response);
             CreateChildToParentColumn<long>(Defs.Columns.Joined.PublisherId, SubmissionBatchTable.Defs.Relations.ToSubmission, SubmissionBatchTable.Defs.Columns.PublisherId);
             CreateChildToParentColumn(Defs.Columns.Joined.Publisher, SubmissionBatchTable.Defs.Relations.ToSubmission, SubmissionBatchTable.Defs.Columns.Joined.Publisher);
             CreateChildToParentColumn<bool>(Defs.Columns.Joined.PublisherExclusive, SubmissionBatchTable.Defs.Relations.ToSubmission, SubmissionBatchTable.Defs.Columns.Joined.PublisherExclusive);
+            CreateChildToParentColumn<bool>(Defs.Columns.Joined.PublisherPaying, SubmissionBatchTable.Defs.Relations.ToSubmission, SubmissionBatchTable.Defs.Columns.Joined.PublisherPaying);
             CreateChildToParentColumn(Defs.Columns.Joined.ResponseTypeName, SubmissionBatchTable.Defs.Relations.ToSubmission, SubmissionBatchTable.Defs.Columns.Joined.ResponseTypeName);
         }
         #endregion
@@ -363,6 +375,23 @@ namespace Restless.Panama.Database.Tables
             {
                 orderingRow.Ordering = newOrdering;
                 newOrderingRow.Ordering = ordering;
+            }
+        }
+        #endregion
+
+        /************************************************************************/
+
+        #region Update (Internal)
+        internal override void PerformDataUpdate()
+        {
+            PerformUpdateFor(2, UpdateDates, "Set dates to zeroed time");
+        }
+
+        private void UpdateDates()
+        {
+            foreach (SubmissionRow item in EnumerateAll())
+            {
+                item.Row[Defs.Columns.Added] = item.Added.ToZero();
             }
         }
         #endregion

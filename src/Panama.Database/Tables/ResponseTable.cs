@@ -1,20 +1,15 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Toolkit.Core.Database.SQLite;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 
 namespace Restless.Panama.Database.Tables
 {
     /// <summary>
     /// Represents the table that contains information on the type of responses that a submssion batch may have.
-    /// This is a lookup table.
+    /// This is a readonly lookup table.
     /// </summary>
-    public class ResponseTable : Core.ApplicationTableBase
+    public class ResponseTable : Core.ApplicationTableLookupBase
     {
         #region Public properties
         /// <summary>
@@ -100,6 +95,11 @@ namespace Restless.Panama.Database.Tables
                 public const long ResponseFlakey = 11;
 
                 /// <summary>
+                /// Withdrawn
+                /// </summary>
+                public const long ResponseWithdrawn = 100;
+
+                /// <summary>
                 /// The value used when the response is an acceptance.
                 /// </summary>
                 public const long ResponseAccepted = 255;
@@ -122,9 +122,7 @@ namespace Restless.Panama.Database.Tables
         /************************************************************************/
 
         #region Public methods
-        /// <summary>
-        /// Loads the data from the database into the Data collection for this table.
-        /// </summary>
+        /// <inheritdoc/>
         public override void Load()
         {
             Load(null, Defs.Columns.Id);
@@ -147,10 +145,7 @@ namespace Restless.Panama.Database.Tables
         /************************************************************************/
 
         #region Protected methods
-        /// <summary>
-        /// Gets the column definitions for this table.
-        /// </summary>
-        /// <returns>A <see cref="ColumnDefinitionCollection"/>.</returns>
+        /// <inheritdoc/>
         protected override ColumnDefinitionCollection GetColumnDefinitions()
         {
             return new ColumnDefinitionCollection()
@@ -161,38 +156,57 @@ namespace Restless.Panama.Database.Tables
             };
         }
 
-        /// <summary>
-        /// Gets a list of column names to use in subsequent initial insert operations.
-        /// These are used only when the table is empty, i.e. upon first creation.
-        /// </summary>
-        /// <returns>A list of column names</returns>
+        /// <inheritdoc/>
         protected override List<string> GetPopulateColumnList()
         {
             return new List<string>() { Defs.Columns.Id, Defs.Columns.Name, Defs.Columns.Description };
         }
 
-        /// <summary>
-        /// Provides an enumerable that returns values for each row to be populated.
-        /// </summary>
-        /// <returns>An IEnumerable</returns>
+        /// <inheritdoc/>
         protected override IEnumerable<object[]> EnumeratePopulateValues()
         {
             yield return new object[] { Defs.Values.NoResponse, null, "None. The submission has not yet received a response." };
             yield return new object[] { Defs.Values.ResponseNotSpecified, "(not specified)", "Not Specified. The response type has not been specified." };
-            yield return new object[] { Defs.Values.ResponseBfn, "BFN", "Form Rejection. Standard BFN note. No personalization. No encouragement." };
+            yield return new object[] { Defs.Values.ResponseBfn, "No Thanks", "Form Rejection. Standard BFN note. No personalization. No encouragement." };
             yield return new object[] { Defs.Values.ResponseTryAgain, "Try Again", "A rejection with at least a hint of encouragement to submit again." };
             yield return new object[] { Defs.Values.ResponsePersonal, "Personal Note", "Received a personal note." };
             yield return new object[] { Defs.Values.ResponseGeneralBlast, "General Blast", "Sent a general email announcing new issue / contest winners, or just posted on web site." };
             yield return new object[] { Defs.Values.ResponseFlakey, "Flakey", "Flakey. No response." };
+            yield return new object[] { Defs.Values.ResponseWithdrawn, "Withdrawn", "Author withdrew the submission." };
             yield return new object[] { Defs.Values.ResponseAccepted, "Accepted", "Acceptance of one or more pieces in the submission." };
         }
 
-        /// <summary>
-        /// Establishes parent / child relationships with other tables.
-        /// </summary>
+        /// <inheritdoc/>
         protected override void SetDataRelations()
         {
             CreateParentChildRelation<SubmissionBatchTable>(Defs.Relations.ToSubmissionBatch, Defs.Columns.Id, SubmissionBatchTable.Defs.Columns.ResponseType);
+        }
+
+        /// <inheritdoc/>
+        protected override void SetColumnProperties()
+        {
+            // override the base method to do nothing
+        }
+        #endregion
+
+        /************************************************************************/
+
+        #region Update (Internal)
+        internal override void PerformDataUpdate()
+        {
+            PerformUpdateFor(2, UpdateRespones, "Add withdrawn status");
+        }
+
+        private void UpdateRespones()
+        {
+            if (!EnumerateResponses().Where((r) => r.Id == Defs.Values.ResponseWithdrawn).Any())
+            {
+                DataRow row = NewRow();
+                row[Defs.Columns.Id] = Defs.Values.ResponseWithdrawn;
+                row[Defs.Columns.Name] = "Withdrawn";
+                row[Defs.Columns.Description] = "Author withdrew the submission.";
+                Rows.Add(row);
+            }
         }
         #endregion
     }

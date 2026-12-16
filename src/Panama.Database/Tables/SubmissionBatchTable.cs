@@ -1,18 +1,13 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Database.Core;
 using Restless.Toolkit.Core.Database.SQLite;
 using System;
+using System.Collections.Generic;
 using System.Data;
 
 namespace Restless.Panama.Database.Tables
 {
     /// <summary>
-    /// Represents the table that contains information about a submission batch. A batch is associated 
+    /// Represents the table that contains information about a submission batch. A batch is associated
     /// with a single publisher and may reference various titles, documents, and messages.
     /// </summary>
     public class SubmissionBatchTable : Core.ApplicationTableBase
@@ -64,7 +59,7 @@ namespace Restless.Panama.Database.Tables
                 public const string Contest = "contest";
 
                 /// <summary>
-                /// The name of the locked column. This column holds whether a submssion is locked. 
+                /// The name of the locked column. This column holds whether a submssion is locked.
                 /// When a submission is locked, only certain operations are allowed.
                 /// </summary>
                 public const string Locked = "locked";
@@ -91,6 +86,11 @@ namespace Restless.Panama.Database.Tables
                 public const string Notes = "notes";
 
                 /// <summary>
+                /// The name of the cover letter column.
+                /// </summary>
+                public const string Cover = "cover";
+
+                /// <summary>
                 /// Provides static column names for columns that get their value fron another table.
                 /// </summary>
                 public static class Joined
@@ -109,6 +109,11 @@ namespace Restless.Panama.Database.Tables
                     /// The name of the publisher exclusive column. This column gets its value from the <see cref="PublisherTable"/>.
                     /// </summary>
                     public const string PublisherExclusive = "JoinPubExclusive";
+
+                    /// <summary>
+                    /// The name of the publisher paying column. This column gets its value from the <see cref="PublisherTable"/>.
+                    /// </summary>
+                    public const string PublisherPaying = "JoinPubPaying";
 
                     /// <summary>
                     /// The name of the response type column. This column gets its value from the <see cref="ResponseTable"/>.
@@ -172,6 +177,18 @@ namespace Restless.Panama.Database.Tables
         public override void Load()
         {
             Load(null, $"{Defs.Columns.Submitted} DESC");
+        }
+
+        /// <summary>
+        /// Provides an enumerable that enumerates all records.
+        /// </summary>
+        /// <returns>An enumerable</returns>
+        public IEnumerable<SubmissionBatchRow> EnumerateAll()
+        {
+            foreach (DataRow row in EnumerateRows())
+            {
+                yield return SubmissionBatchRow.Create(row);
+            }
         }
 
         /// <summary>
@@ -300,6 +317,7 @@ namespace Restless.Panama.Database.Tables
                 { Defs.Columns.Response, ColumnType.Timestamp, false, true },
                 { Defs.Columns.ResponseType, ColumnType.Integer, false, false, 0 },
                 { Defs.Columns.Notes, ColumnType.Text, false, true },
+                { Defs.Columns.Cover, ColumnType.Text, false, true }
             };
         }
 
@@ -321,28 +339,9 @@ namespace Restless.Panama.Database.Tables
             CreateChildToParentColumn(Defs.Columns.Joined.Publisher, PublisherTable.Defs.Relations.ToSubmissionBatch, PublisherTable.Defs.Columns.Name);
             CreateChildToParentColumn(Defs.Columns.Joined.PublisherUrl, PublisherTable.Defs.Relations.ToSubmissionBatch, PublisherTable.Defs.Columns.Url);
             CreateChildToParentColumn<bool>(Defs.Columns.Joined.PublisherExclusive, PublisherTable.Defs.Relations.ToSubmissionBatch, PublisherTable.Defs.Columns.Exclusive);
+            CreateChildToParentColumn<bool>(Defs.Columns.Joined.PublisherPaying, PublisherTable.Defs.Relations.ToSubmissionBatch, PublisherTable.Defs.Columns.Paying);
             CreateChildToParentColumn(Defs.Columns.Joined.ResponseTypeName, ResponseTable.Defs.Relations.ToSubmissionBatch, ResponseTable.Defs.Columns.Name);
-            //CreateActionExpressionColumn<DateTime>
-            //    (
-            //        Defs.Columns.Calculated.Submitted,
-            //        this,
-            //        UpdateCalculatedSubmitted,
-            //        Defs.Columns.Submitted,
-            //        Defs.Columns.Response
-            //    );
         }
-
-        ///// <summary>
-        ///// Called when database initialization is complete to populate the <see cref="Defs.Columns.Calculated.Submitted"/> column.
-        ///// </summary>
-        //protected override void OnInitializationComplete()
-        //{
-        //    foreach (DataRow row in Rows)
-        //    {
-        //        UpdateCalculatedSubmitted(row);
-        //    }
-        //    AcceptChanges();
-        //}
 
         /// <summary>
         /// Called when a data column is changing its value.
@@ -350,8 +349,7 @@ namespace Restless.Panama.Database.Tables
         /// <param name="e">The event args.</param>
         /// <remarks>
         /// This method checks for changes to the <see cref="Defs.Columns.Response"/> column
-        /// in order to auto manage the corresponding <see cref="Defs.Columns.ResponseType"/> column,
-        /// and to sync the associated publisher's virtual <see cref="PublisherTable.Defs.Columns.Calculated.HaveActiveSubmission"/> column.
+        /// in order to auto manage the corresponding <see cref="Defs.Columns.ResponseType"/> column.
         /// </remarks>
         protected override void OnColumnChanging(DataColumnChangeEventArgs e)
         {
@@ -370,7 +368,23 @@ namespace Restless.Panama.Database.Tables
                 {
                     e.Row[Defs.Columns.ResponseType] = ResponseTable.Defs.Values.NoResponse;
                 }
+            }
+        }
 
+        /// <summary>
+        /// Called when a data column has changed its value.
+        /// </summary>
+        /// <param name="e"></param>
+        /// <remarks>
+        /// This method checks for changes to the <see cref="Defs.Columns.Response"/> column
+        /// in order to sync the <see cref="PublisherTable.Defs.Columns.Calculated.HaveActiveSubmission"/>
+        /// column of the associated publisher.
+        /// </remarks>
+        protected override void OnColumnChanged(DataColumnChangeEventArgs e)
+        {
+            base.OnColumnChanged(e);
+            if (e.Column.ColumnName == Defs.Columns.Response)
+            {
                 /* Get the publisher parent row and update it */
                 DataRow parentRow = e.Row.GetParentRow(PublisherTable.Defs.Relations.ToSubmissionBatch);
                 Controller.GetTable<PublisherTable>().UpdateHaveActive(parentRow);
@@ -380,26 +394,30 @@ namespace Restless.Panama.Database.Tables
 
         /************************************************************************/
 
-        #region Private methods
-        //private void UpdateCalculatedSubmitted(ActionDataColumn col, DataRowChangeEventArgs e)
-        //{
-        //    UpdateCalculatedSubmitted(e.Row);
-        //}
+        #region Update (Internal)
+        internal override void PerformDataUpdate()
+        {
+            PerformUpdateFor(2, UpdateDates, "Set dates to zeroed time");
+            PerformUpdateFor(3, AddCoverLetterColumn, "Add column for cover letter");
+        }
 
-        //private void UpdateCalculatedSubmitted(DataRow row)
-        //{
-        //    DateTime baseDate = new DateTime(DateTime.UtcNow.Year + 10, 1, 1);
-        //    if (row[Defs.Columns.Response] == DBNull.Value)
-        //    {
-        //        DateTime submitted = (DateTime)row[Defs.Columns.Submitted];
-        //        row[Defs.Columns.Calculated.Submitted] = baseDate.AddTicks(submitted.Ticks);
-        //    }
-        //    else
-        //    {
-        //        row[Defs.Columns.Calculated.Submitted] = row[Defs.Columns.Submitted];
-        //    }
-        //}
+        private void UpdateDates()
+        {
+            foreach (SubmissionBatchRow item in EnumerateAll())
+            {
+                item.Submitted = item.Submitted.ToZero();
+                if (item.HasResponseDate)
+                {
+                    item.Response = item.Response.Value.ToZero();
+                }
+            }
+        }
+
+        private void AddCoverLetterColumn()
+        {
+            AddColumnIf(Defs.Columns.Cover, "text", typeof(string));
+        }
+
         #endregion
-
     }
 }

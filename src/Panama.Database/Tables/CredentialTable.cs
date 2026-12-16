@@ -1,9 +1,4 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
+using DocumentFormat.OpenXml.Spreadsheet;
 using Restless.Toolkit.Core.Database.SQLite;
 using System.Collections.Generic;
 using System.Data;
@@ -129,25 +124,22 @@ namespace Restless.Panama.Database.Tables
 
         /************************************************************************/
 
+        #region Update (Internal)
+        internal override void PerformDataUpdate()
+        {
+            PerformUpdateFor(2, RemoveAllRows, "Remove all records");
+        }
 
-        //    /************************************************************************/
-            
-        //    #region Public methods
-        //    /// <summary>
-        //    /// Gets the string representation of this object.
-        //    /// </summary>
-        //    /// <returns>A string with the name and login id concatenated.</returns>
-        //    public override string ToString()
-        //    {
-        //        string loginId = string.Empty;
-        //        if (Id > 0)
-        //        {
-        //            loginId = string.Format(" ({0})", LoginId);
-        //        }
-        //        return string.Format("{0}{1}", Name, loginId);
-        //    }
-        //    #endregion
-        //}
-        //#endregion
+        private void RemoveAllRows()
+        {
+            foreach (CredentialRow item in EnumerateAll())
+            {
+                if (item.Id > 0)
+                {
+                    item.Row.Delete();
+                }
+            }
+        }
+        #endregion
     }
 }

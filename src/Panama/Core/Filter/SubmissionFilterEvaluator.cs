@@ -4,7 +4,7 @@ using System.Data;
 using Columns = Restless.Panama.Database.Tables.SubmissionBatchTable.Defs.Columns;
 using Responses = Restless.Panama.Database.Tables.ResponseTable.Defs.Values;
 
-namespace Restless.Panama.Core
+namespace Restless.Panama.Core.Filter
 {
     /// <summary>
     /// Represents a submission filter evaluator. This class provides a series
@@ -32,10 +32,12 @@ namespace Restless.Panama.Core
             return filterType switch
             {
                 SubmissionRowFilterType.Id => EvaluateId,
+                SubmissionRowFilterType.Text => EvaluateText,
                 SubmissionRowFilterType.Active => EvaluateActive,
                 SubmissionRowFilterType.TryAgain => EvaluateTryAgain,
                 SubmissionRowFilterType.Personal => EvaluatePersonal,
                 SubmissionRowFilterType.Accepted => EvaluateAccepted,
+                SubmissionRowFilterType.Withdrawn => EvaluateWithdrawn,
                 _ => EvaluateTrue,
             };
         }
@@ -44,6 +46,14 @@ namespace Restless.Panama.Core
         {
             long id = Filter.GetIdFilter();
             return id == -1 || id == (long)item[Columns.PublisherId];
+        }
+
+        private bool EvaluateText(DataRow item)
+        {
+            return
+                string.IsNullOrWhiteSpace(Filter.Text) ||
+                item[Columns.Joined.Publisher].ToString().Contains(Filter.Text, StringComparison.InvariantCultureIgnoreCase) ||
+                item[Columns.Notes].ToString().Contains(Filter.Text, StringComparison.InvariantCultureIgnoreCase);
         }
 
         private bool EvaluateActive(DataRow item)
@@ -64,6 +74,11 @@ namespace Restless.Panama.Core
         private bool EvaluateAccepted(DataRow item)
         {
             return State == ThreeWayState.Neutral || EvaluateLongColumn(item[Columns.ResponseType], Responses.ResponseAccepted);
+        }
+
+        private bool EvaluateWithdrawn(DataRow item)
+        {
+            return State == ThreeWayState.Neutral || EvaluateLongColumn(item[Columns.ResponseType], Responses.ResponseWithdrawn);
         }
         #endregion
     }

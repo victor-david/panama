@@ -1,19 +1,11 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Controls;
 using Restless.Panama.Core;
-using Restless.Panama.Database.Core;
-using Restless.Panama.Database.Tables;
 using Restless.Panama.Tools;
 using Restless.Toolkit.Core.Database.SQLite;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 
 namespace Restless.Panama.ViewModel
 {
@@ -23,11 +15,7 @@ namespace Restless.Panama.ViewModel
     public class StatisticsViewModel : ApplicationViewModel
     {
         #region Private
-        private const int HeaderColumnWidth = 216;
-        private const int ValueColumnWidth = 68;
-        private const int MagicFactor = 20;
         private bool haveTitleRoot;
-        private bool isFolderOperationInProgress;
         private FolderStatisticItem rootStat;
         #endregion
 
@@ -37,60 +25,36 @@ namespace Restless.Panama.ViewModel
         /// <summary>
         /// Gets the title statistics object.
         /// </summary>
-        public TableStatisticBase Title
-        {
-            get;
-        }
+        public TableStatisticBase Title { get; }
 
         /// <summary>
         /// Gets the title version statistics object.
         /// </summary>
-        public TitleVersionTableStats Version
-        {
-            get;
-        }
+        public StatisticTitleVersion Version { get; }
 
         /// <summary>
         /// Gets the submission statistics object.
         /// </summary>
-        public SubmissionBatchTableStats Submission
-        {
-            get;
-        }
+        public StatisticSubmission Submission { get; }
 
         /// <summary>
         /// Gets the publisher statistics object.
         /// </summary>
-        public PublisherTableStats Publisher
-        {
-            get;
-        }
+        public StatisticPublisher Publisher { get; }
 
         /// <summary>
         /// Gets the folder view that displays folder statistics.
         /// </summary>
-        public ObservableCollection<TreeViewItem> FolderView
-        {
-            get;
-        }
+        public ObservableCollection<TreeViewItem> FolderView { get; }
 
         /// <summary>
-        /// Gets a boolean value that indicates if the title root folder 
+        /// Gets a boolean value that indicates if the title root folder
         /// is set and points to a valid path.
         /// </summary>
         public bool HaveTitleRoot
         {
             get => haveTitleRoot;
             private set => SetProperty(ref haveTitleRoot, value);
-        }
-
-        /// <summary>
-        /// Gets a boolean value that indicates if the folder operation is in progress
-        /// </summary>
-        public bool IsFolderOperationInProgress
-        {
-            get => isFolderOperationInProgress;
-            private set => SetProperty(ref isFolderOperationInProgress, value);
         }
         #endregion
 
@@ -102,10 +66,11 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public StatisticsViewModel()
         {
-            Title = new TableStatisticBase(DatabaseController.Instance.GetTable<TitleTable>());
-            Version = new TitleVersionTableStats(DatabaseController.Instance.GetTable<TitleVersionTable>());
-            Submission = new SubmissionBatchTableStats(DatabaseController.Instance.GetTable<SubmissionBatchTable>());
-            Publisher = new PublisherTableStats(DatabaseController.Instance.GetTable<PublisherTable>());
+            Title = new TableStatisticBase(TitleTable);
+            Version = new StatisticTitleVersion(TitleVersionTable);
+            Submission = new StatisticSubmission(SubmissionBatchTable);
+
+            Publisher = new StatisticPublisher(PublisherTable);
             FolderView = new ObservableCollection<TreeViewItem>();
             HaveTitleRoot = !string.IsNullOrEmpty(Config.FolderTitleRoot) && Directory.Exists(Config.FolderTitleRoot);
         }
@@ -132,13 +97,18 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         private async void InitFolderView()
         {
-            IsFolderOperationInProgress = true;
+            IsOperationInProgress = true;
             FolderView.Clear();
             rootStat = new FolderStatisticItem(Config.FolderTitleRoot);
             await rootStat.PopulateAsync();
             CreateTreeViewItems();
-            IsFolderOperationInProgress = false;
+            IsOperationInProgress = false;
         }
+
+        private const int HeaderColumnWidth = 216;
+        private const int ValueColumnWidth = 66;
+        // was 20, changed for mah apps with different tree item style
+        private const int TreeIndentFactor = 13;
 
         /// <summary>
         /// When folder statistics are created, creates the TreeViewItem objects. Runs on the UI thread.
@@ -148,12 +118,12 @@ namespace Restless.Panama.ViewModel
             DisplayGrid rootDisplay = new()
             {
                 HeaderFontSize = 14,
-                HeaderForeground = Brushes.DimGray,
+                HeaderFontWeight = FontWeights.SemiBold,
                 Header = $"Title root: {Config.FolderTitleRoot}",
-                HeaderColumnWidth = HeaderColumnWidth + MagicFactor - 1,
+                HeaderColumnWidth = HeaderColumnWidth + TreeIndentFactor - 1,
                 ValueColumnWidth = ValueColumnWidth,
                 ValueFontSize = 13,
-                ValueForeground = Brushes.MediumBlue
+                ValueFontWeight = FontWeights.SemiBold
             };
 
             rootDisplay.SetValues("Total", ".docx", ".doc", ".pdf", ".txt", "Other");
@@ -181,7 +151,7 @@ namespace Restless.Panama.ViewModel
                 DisplayGrid display = new()
                 {
                     Header = child.FolderDisplay,
-                    HeaderColumnWidth = HeaderColumnWidth - ((child.Depth - 1) * MagicFactor),
+                    HeaderColumnWidth = HeaderColumnWidth - ((child.Depth - 1) * TreeIndentFactor),
                     ValueColumnWidth = ValueColumnWidth
                 };
 

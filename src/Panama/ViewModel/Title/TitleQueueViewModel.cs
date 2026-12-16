@@ -1,8 +1,10 @@
 ﻿using Restless.Panama.Core;
+using Restless.Panama.Core.Filter;
 using Restless.Panama.Database.Core;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
 using Restless.Toolkit.Controls;
+using Restless.Toolkit.Core;
 using Restless.Toolkit.Mvvm;
 using System;
 using System.Collections.Generic;
@@ -10,6 +12,7 @@ using System.Collections.ObjectModel;
 using System.Data;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Threading;
 using QueueStatusValues = Restless.Panama.Database.Tables.QueueTitleStatusTable.Defs.Values;
 using TableColumns = Restless.Panama.Database.Tables.QueueTitleTable.Defs.Columns;
@@ -26,7 +29,7 @@ namespace Restless.Panama.ViewModel
         private QueueTitleStatusTable QueueTitleStatusTable => DatabaseController.Instance.GetTable<QueueTitleStatusTable>();
         private readonly ObservableCollection<QueueRow> queues;
         private QueueRow selectedQueue;
-        private bool queueEditMode;
+        private bool isQueueEditActive;
         private QueueTitleRow selectedTitle;
         private bool isIdleFilterChecked;
         private bool isScheduledFilterChecked;
@@ -56,7 +59,7 @@ namespace Restless.Panama.ViewModel
             {
                 SetProperty(ref selectedQueue, value);
                 Config.SelectedQueueId = selectedQueue?.Id ?? 0;
-                QueueEditMode = false;
+                IsQueueEditActive = false;
                 ListView.Refresh();
             }
         }
@@ -64,10 +67,10 @@ namespace Restless.Panama.ViewModel
         /// <summary>
         /// Gets a boolean value that determines if queue editing mode is enabled.
         /// </summary>
-        public bool QueueEditMode
+        public bool IsQueueEditActive
         {
-            get => queueEditMode;
-            private set => SetProperty(ref queueEditMode, value);
+            get => isQueueEditActive;
+            set => SetProperty(ref isQueueEditActive, value);
         }
 
         /// <summary>
@@ -135,6 +138,9 @@ namespace Restless.Panama.ViewModel
         public TitleQueueRowFilter Filters => Config.TitleQueueFilter;
 
         public DataView TitleStatus => QueueTitleStatusTable.DefaultView;
+
+        public ICommand ClearDateCommand { get; }
+        public ICommand CloseQueueEditCommand { get; }
         #endregion
 
         /************************************************************************/
@@ -145,58 +151,18 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public TitleQueueViewModel()
         {
-            Columns.Create("Id", TableColumns.TitleId)
-                .MakeCentered()
-                .MakeFixedWidth(FixedWidth.W042)
-                .CanUserSort = false;
+            InitColumns();
+            //InitColumnComparerMap();
 
-            Columns.Create("Title", TableColumns.Joined.Title);
-
-            Columns.Create("Written", TableColumns.Joined.Written).MakeDate();
-            Columns.Create("Updated", TableColumns.Joined.Updated)
-                .MakeDate()
-                .AddToolTip(Strings.TooltipTitleUpdated);
-
-            Columns.Create("WC", TableColumns.Joined.WordCount)
-                .MakeFixedWidth(FixedWidth.W042)
-                .AddToolTip(Strings.TooltipTitleWordCount)
-                .SetSelectorName("Word Count");
-
-            Columns.Create("Status", TableColumns.Joined.Status).CanUserSort = false;
-
-            Columns.Create("Date", TableColumns.Date)
-                .MakeDate()
-                .AddCustomSort(null, TableColumns.Joined.Written, DataGridColumnSortBehavior.AlwaysDescending)
-                .MakeInitialSortDescending();
-
-            Columns.RestoreColumnState(Config.QueueTitleGridColumnState);
-
-            Commands.Add("CloseQueueEdit", p => QueueEditMode = false);
-            QueueEditMode = false;
-
-            Commands.Add("ClearDate", p => SelectedTitle.ClearDate());
+            IsQueueEditActive = false;
+            ClearDateCommand = RelayCommand.Create(p => RunClearDateCommand());
+            CloseQueueEditCommand = RelayCommand.Create(p => IsQueueEditActive = false);
 
             SyncQueueFilterChecked();
 
             QueueMenuItems = new MenuItemCollection();
-
-            QueueMenuItems.AddItem(Strings.MenuItemAddQueue, RelayCommand.Create(RunAddQueueCommand))
-                .AddIconResource(ResourceKeys.Icon.PlusIconKey);
-
-            QueueMenuItems.AddItem(Strings.MenuItemRenameQueue, RelayCommand.Create(p => QueueEditMode = true, p => SelectedQueue != null));
-            QueueMenuItems.AddSeparator();
-
-            QueueMenuItems.AddItem(Strings.MenuItemRemoveQueue, RelayCommand.Create(RunRemoveQueueCommand, p => SelectedQueue != null))
-                .AddIconResource(ResourceKeys.Icon.XRedIconKey);
-
-            MenuItems.AddItem(Strings.MenuItemAddTitle, AddCommand)
-                .AddIconResource(ResourceKeys.Icon.PlusIconKey);
-            MenuItems.AddItem(Strings.MenuItemCopyTitle, RelayCommand.Create(RunCopyTitleCommand))
-                .AddIconResource(ResourceKeys.Icon.CircleSmallIconKey);
-            MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemOpenTitleOrDoubleClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.ChevronRightIconKey);
-            MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemRemoveQueueTitle, DeleteCommand).AddIconResource(ResourceKeys.Icon.XIconKey);
+            InitQueueMenuItems();
+            InitMenuItems();
 
             queues = new ObservableCollection<QueueRow>();
             PopulateQueues();
@@ -204,7 +170,7 @@ namespace Restless.Panama.ViewModel
             Queues = new ListCollectionView(queues);
             using (Queues.DeferRefresh())
             {
-                Queues.CustomSort = new GenericComparer<QueueRow>((x, y) => OnQueueDataRowCompare(x, y));
+                Queues.CustomSort = new GenericComparer<QueueRow>(OnQueueDataRowCompare);
                 Queues.IsLiveSorting = true;
                 Queues.LiveSortingProperties.Add(nameof(QueueRow.Name));
             }
@@ -229,7 +195,7 @@ namespace Restless.Panama.ViewModel
         protected override void OnActivated()
         {
             base.OnActivated();
-            QueueEditMode = false;
+            IsQueueEditActive = false;
         }
 
         /// <inheritdoc/>
@@ -261,7 +227,7 @@ namespace Restless.Panama.ViewModel
         /// <inheritdoc/>
         protected override void RunDeleteCommand()
         {
-            if (DeleteCommandEnabled && MessageWindow.ShowContinueCancel(Strings.ConfirmationRemoveQueueTitle))
+            if (DeleteCommandEnabled && MessageWindow.ShowContinueCancel(Confirm.RemoveQueueTitle))
             {
                 SelectedTitle.Row.Delete();
                 Table.Save();
@@ -306,6 +272,71 @@ namespace Restless.Panama.ViewModel
         /************************************************************************/
 
         #region Private methods
+        private void InitColumns()
+        {
+            Columns.Create(Header.Id, TableColumns.TitleId)
+                .MakeCentered()
+                .MakeFixedWidth(FixedWidth.W042)
+                .CanUserSort = false;
+
+            Columns.Create(Header.Title, TableColumns.Joined.Title);
+
+            Columns.Create(Header.Written, TableColumns.Joined.Written).MakeDate();
+            Columns.Create(Header.Updated, TableColumns.Joined.Updated)
+                .MakeDate()
+                .AddToolTip(ToolTip.TitleUpdated);
+
+            Columns.Create(Header.WordCountShort, TableColumns.Joined.WordCount)
+                .MakeFixedWidth(FixedWidth.W042)
+                .AddToolTip(ToolTip.TitleWordCount)
+                .MakeNonSortable()
+                .SetSelectorName(Header.WordCount);
+
+            Columns.Create(Header.Status, TableColumns.Joined.Status).CanUserSort = false;
+
+            Columns.Create(Header.Date, TableColumns.Date)
+                .MakeDate()
+                .SetPrimarySort(SortType.NullableDateTime)
+                .SetSecondarySort(TableColumns.Joined.Written, SortType.DateTime, false)
+                .MakeInitialSortDescending();
+
+            Columns.RestoreColumnState(Config.QueueTitleGridColumnState);
+        }
+
+        //private void InitColumnComparerMap()
+        //{
+        //    ColumnComparerMap.Add(TableColumns.Date, (item1, item2, asc) =>
+        //        SortHelper.CompareNullableDateTime(item1, item2, TableColumns.Date, asc)
+        //        .ThenDateTime(item1, item2, TableColumns.Joined.Written, false));
+        //}
+
+        private void InitMenuItems()
+        {
+            MenuItems.AddItem(Menu.AddTitle, AddCommand)
+                .AddIconResource(ResourceKeys.Icon.IconAdd);
+
+            MenuItems.AddItem(Menu.CopyTitle, RelayCommand.Create(p => RunCopyTitleCommand()))
+                .AddIconResource(ResourceKeys.Icon.IconCopy);
+            MenuItems.AddSeparator();
+            MenuItems.AddItem(Menu.OpenTitleOrDoubleClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.IconOpenWebSite);
+            MenuItems.AddSeparator();
+            MenuItems.AddItem(Menu.RemoveQueueTitle, DeleteCommand).AddIconResource(ResourceKeys.Icon.IconTrayRemove);
+        }
+
+        private void InitQueueMenuItems()
+        {
+            QueueMenuItems.AddItem(Menu.AddQueue, RelayCommand.Create(p => RunAddQueueCommand()))
+                .AddIconResource(ResourceKeys.Icon.IconAdd);
+
+            QueueMenuItems.AddItem(Menu.RenameQueue, RelayCommand.Create(p => IsQueueEditActive = true, p => SelectedQueue != null))
+                .AddIconResource(ResourceKeys.Icon.IconFileReplace);
+
+            QueueMenuItems.AddSeparator();
+
+            QueueMenuItems.AddItem(Menu.RemoveQueue, RelayCommand.Create(p => RunRemoveQueueCommand(), p => SelectedQueue != null))
+                .AddIconResource(ResourceKeys.Icon.IconDelete);
+        }
+
         private void PopulateQueues()
         {
             queues.Clear();
@@ -331,7 +362,7 @@ namespace Restless.Panama.ViewModel
             return DataRowCompareString(item1.Row, item2.Row, QueueTable.Defs.Columns.Name);
         }
 
-        private void RunAddQueueCommand(object parm)
+        private void RunAddQueueCommand()
         {
             long temp = Config.SelectedQueueId;
             QueueTable.AddDefaultRow();
@@ -341,9 +372,9 @@ namespace Restless.Panama.ViewModel
             MainWindowViewModel.Instance.SynchronizeTitleQueue();
         }
 
-        private void RunRemoveQueueCommand(object parm)
+        private void RunRemoveQueueCommand()
         {
-            if (SelectedQueue != null && MessageWindow.ShowContinueCancel(Strings.ConfirmationRemoveQueue))
+            if (SelectedQueue != null && MessageWindow.ShowContinueCancel(Confirm.RemoveQueue))
             {
                 QueueTable.RemoveQueue(SelectedQueue.Id);
                 PopulateQueues();
@@ -352,18 +383,18 @@ namespace Restless.Panama.ViewModel
             }
         }
 
-        private void RunCopyTitleCommand(object parm)
+        private void RunCopyTitleCommand()
         {
             if (SelectedTitle != null)
             {
-                try
-                {
-                    Clipboard.SetText(SelectedTitle.Title);
-                }
-                catch
-                {
-                }
+                Toolkit.Core.Utility.Execution.TryCatchSwallow(() => Clipboard.SetText(SelectedTitle.Title));
             }
+        }
+
+        private void RunClearDateCommand()
+        {
+            SelectedTitle?.ClearDate();
+            OnPropertyChanged(nameof(SelectedTitle));
         }
 
         private void SyncQueueFilterChecked()

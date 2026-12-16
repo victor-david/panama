@@ -1,13 +1,9 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
+using Restless.Panama.Database.Core;
 using Restless.Toolkit.Core.Database.SQLite;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 
 namespace Restless.Panama.Database.Tables
 {
@@ -68,6 +64,11 @@ namespace Restless.Panama.Database.Tables
                 public const string Notes = "notes";
 
                 /// <summary>
+                /// Holds whether the record is active or not. Used to mark defunct publications.
+                /// </summary>
+                public const string Active = "active";
+
+                /// <summary>
                 /// Provides static column names for columns that get their value fron another table.
                 /// </summary>
                 public static class Joined
@@ -76,6 +77,17 @@ namespace Restless.Panama.Database.Tables
                     /// The name of the self publisher column. This column gets its value from the <see cref="SelfPublisherTable"/>.
                     /// </summary>
                     public const string SelfPublisher = "JoinSelfPubName";
+                }
+
+                /// <summary>
+                /// Provides static column names for calculated columns
+                /// </summary>
+                public static class Calculated
+                {
+                    /// <summary>
+                    /// The name of the column that holds the current active count.
+                    /// </summary>
+                    public const string CurrentActiveCount = "CalcCurrActiveCount";
                 }
             }
         }
@@ -116,6 +128,13 @@ namespace Restless.Panama.Database.Tables
         }
 
         /// <summary>
+        /// Gets the row with the specified id or null if doesn't exist
+        /// </summary>
+        /// <param name="id"></param>
+        /// <returns></returns>
+        public SelfPublishedRow GetRow(long id) => EnumerateAll().FirstOrDefault(p => p.Id == id);
+
+        /// <summary>
         /// Adds a published record
         /// </summary>
         /// <param name="titleId">The title id</param>
@@ -125,11 +144,11 @@ namespace Restless.Panama.Database.Tables
             DataRow row = NewRow();
             row[Defs.Columns.TitleId] = titleId;
             row[Defs.Columns.SelfPublisherId] = selfPublisherId;
-            row[Defs.Columns.Added] = DateTime.UtcNow;
+            row[Defs.Columns.Added] = DateTime.Now.ToZero();
+            row[Defs.Columns.Active] = true;
             Rows.Add(row);
             Save();
         }
-
         #endregion
 
         /************************************************************************/
@@ -150,6 +169,7 @@ namespace Restless.Panama.Database.Tables
                 { Defs.Columns.Published, ColumnType.Timestamp, false, true },
                 { Defs.Columns.Url, ColumnType.Text, false, true },
                 { Defs.Columns.Notes, ColumnType.Text, false, true },
+                { Defs.Columns.Active, ColumnType.Boolean }
             };
         }
 
@@ -159,6 +179,31 @@ namespace Restless.Panama.Database.Tables
         protected override void UseDataRelations()
         {
             CreateChildToParentColumn(Defs.Columns.Joined.SelfPublisher, SelfPublisherTable.Defs.Relations.ToPublished, SelfPublisherTable.Defs.Columns.Name);
+            CreateExpressionColumn<long>(Defs.Columns.Calculated.CurrentActiveCount, $"IIF({Defs.Columns.Active}=1,1,0)");
+        }
+        #endregion
+
+        /************************************************************************/
+
+        #region Update (Internal)
+        internal override void PerformDataUpdate()
+        {
+            PerformUpdateFor(2, UpdateDates, "Set dates to zeroed time");
+            PerformUpdateFor(3, AddActiveColumn, "Add active column");
+        }
+
+        private void UpdateDates()
+        {
+            foreach (SelfPublishedRow item in EnumerateAll().Where(p => p.HasPublishedDate))
+            {
+                item.SetPublishedDate(item.Published.Value.ToZero());
+                item.Row[Defs.Columns.Added] = item.Added.ToZero();
+            }
+        }
+
+        private void AddActiveColumn()
+        {
+            AddColumnIf(Defs.Columns.Active, "boolean not null default 1", typeof(bool));
         }
         #endregion
     }

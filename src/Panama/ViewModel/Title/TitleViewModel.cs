@@ -1,20 +1,15 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Controls;
 using Restless.Panama.Core;
+using Restless.Panama.Core.Filter;
 using Restless.Panama.Database.Core;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
 using Restless.Panama.View;
 using Restless.Toolkit.Controls;
+using Restless.Toolkit.Core;
 using Restless.Toolkit.Core.OpenXml;
 using Restless.Toolkit.Core.Utility;
 using Restless.Toolkit.Mvvm;
-using Restless.Toolkit.Utility;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -23,7 +18,9 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using Menu = Restless.Panama.Resources.Menu;
 using TableColumns = Restless.Panama.Database.Tables.TitleTable.Defs.Columns;
+using ToolTip = Restless.Panama.Resources.ToolTip;
 
 namespace Restless.Panama.ViewModel
 {
@@ -33,12 +30,14 @@ namespace Restless.Panama.ViewModel
     public class TitleViewModel : DataRowViewModel<TitleTable>
     {
         #region Private
+        private readonly int colWrittenIdx;
         private int selectedEditSection;
+        private int selectedPublishedEditSection;
         private TitleRow selectedTitle;
         private PreviewMode previewMode;
         private string previewText;
         // The next two must correspond to the defs in TitleEditContainer.xaml
-        private const int SectionQueueId = 5; 
+        private const int SectionQueueId = 5;
         private const int SectionPreviewId = 8;
         private readonly int queueTitleMenuIndex;
         private bool haveQueueTitleItems;
@@ -69,6 +68,15 @@ namespace Restless.Panama.ViewModel
                 SetProperty(ref selectedEditSection, value);
                 PrepareDocumentPreview();
             }
+        }
+
+        /// <summary>
+        /// Gets or sets the selected published edit section
+        /// </summary>
+        public int SelectedPublishedEditSection
+        {
+            get => selectedPublishedEditSection;
+            set => SetProperty(ref selectedPublishedEditSection, value);
         }
 
         /// <summary>
@@ -166,72 +174,65 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public TitleViewModel()
         {
-            Columns.Create("Id", TableColumns.Id)
+            Columns.Create(Header.Id, TableColumns.Id)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W042);
 
-            Columns.Add(CreateFlagsColumn("Flags", GetFlagGridColumns())
+            Columns.Add(CreateFlagsColumn(Header.Flags, GetFlagGridColumns())
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W086)
                 .AddToolTip(TitleFlagsToolTip.Create(this)));
 
-            Columns.Create("Title", TableColumns.Title).MakeFlexWidth(4);
+            Columns.Create(Header.Title, TableColumns.Title)
+                .MakeFlexWidth(4)
+                .SetPrimarySort(SortType.String);
 
-            Columns.Create("Written", TableColumns.Written)
+            Columns.Create(Header.Written, TableColumns.Written)
                 .MakeDate()
-                .AddCustomSort(null, TableColumns.Id, DataGridColumnSortBehavior.FollowPrimary)
+                .SetPrimarySort(SortType.DateTime)
                 .MakeInitialSortDescending();
 
-            Columns.Create("Updated", TableColumns.Calculated.LatestVersionDate)
+            colWrittenIdx = Columns.Count - 1;
+
+            Columns.Create(Header.Updated, TableColumns.Calculated.LatestVersionDate)
                 .MakeDate()
-                .AddToolTip(Strings.TooltipTitleUpdated);
+                .SetPrimarySort(SortType.NullableDateTime)
+                .AddToolTip(ToolTip.TitleUpdated);
 
-            Columns.Create("WC", TableColumns.Calculated.LatestVersionWordCount)
+            Columns.Create(Header.WordCountShort, TableColumns.Calculated.LatestVersionWordCount)
                 .MakeFixedWidth(FixedWidth.W042)
-                .AddToolTip(Strings.TooltipTitleWordCount)
-                .SetSelectorName("Word Count");
+                .AddToolTip(ToolTip.TitleWordCount)
+                .SetPrimarySort(SortType.NullableLong)
+                .SetSelectorName(Header.WordCount);
 
-            Columns.Create("SC", TableColumns.Calculated.SubCount)
+            Columns.Create(Header.SubmissionTotalCountShort, TableColumns.Calculated.SubCount)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W042)
-                .AddToolTip(Strings.TooltipTitleSubmissionCount)
-                .AddSort(null, TableColumns.Title, DataGridColumnSortBehavior.AlwaysAscending)
-                .SetSelectorName("Total Submission Count");
+                .AddToolTip(ToolTip.TitleSubmissionCount)
+                .MakeNonSortable()
+                .SetSelectorName(Header.SubmissionTotalCount);
 
-            Columns.Create("CS", TableColumns.Calculated.CurrentSubCount)
+            Columns.Create(Header.VersionCountShort, TableColumns.Calculated.VersionCount)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W042)
-                .AddToolTip(Strings.TooltipTitleCurrentSubmissionCount)
-                .AddSort(null, TableColumns.Title, DataGridColumnSortBehavior.AlwaysAscending)
-                .SetSelectorName("Current Submission Count");
+                .AddToolTip(ToolTip.TitleVersionCount)
+                .SetPrimarySort(SortType.Long)
+                .SetSecondarySort(TableColumns.Title, SortType.String, true)
+                .SetSelectorName(Header.VersionCount);
 
-            Columns.Create("VC", TableColumns.Calculated.VersionCount)
+            Columns.Create(Header.RelatedCountShort, TableColumns.Calculated.RelatedCount)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W042)
-                .AddToolTip(Strings.TooltipTitleVersionCount)
-                .AddSort(null, TableColumns.Title, DataGridColumnSortBehavior.AlwaysAscending)
-                .SetSelectorName("Version Count");
+                .AddToolTip(ToolTip.TitleRelatedCount)
+                .MakeNonSortable()
+                .SetSelectorName(Header.RelatedCount);
 
-            Columns.Create("TC", TableColumns.Calculated.TagCount)
+            Columns.Create(Header.PublishedCountShort, TableColumns.Calculated.PublishedCount)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W042)
-                .AddToolTip(Strings.TooltipTitleTagCount)
-                .AddSort(null, TableColumns.Title, DataGridColumnSortBehavior.AlwaysAscending)
-                .SetSelectorName("Tag Count");
-
-            Columns.Create("RC", TableColumns.Calculated.RelatedCount)
-                .MakeCentered()
-                .MakeFixedWidth(FixedWidth.W042)
-                .AddToolTip(Strings.ToolTipTitleRelatedCount)
-                .AddSort(null, TableColumns.Title, DataGridColumnSortBehavior.AlwaysAscending)
-                .SetSelectorName("Related Count");
-
-            Columns.Create("PC", TableColumns.Calculated.PublishedCount)
-                .MakeCentered()
-                .MakeFixedWidth(FixedWidth.W042)
-                .AddToolTip(Strings.TooltipTitlePublishedCount)
-                .AddSort(null, TableColumns.Title, DataGridColumnSortBehavior.AlwaysAscending)
-                .SetSelectorName("Published Count");
+                .AddToolTip(ToolTip.TitlePublishedCount)
+                .MakeNonSortable()
+                .SetSelectorName(Header.PublishedCount);
 
             Columns.RestoreColumnState(Config.TitleGridColumnState);
 
@@ -242,21 +243,19 @@ namespace Restless.Panama.ViewModel
             Commands.Add("SelfPublishedFilter", p => SetSingleFilter(() => Filters.SetToSelfPublished()));
             Commands.Add("ExtractTitle", RunExtractTitle, CanRunExtractTitle);
             Commands.Add("ToggleFlag", RunToggleTitleFlagCommand, p => IsSelectedRowAccessible);
-            Commands.Add("ClearFlags", RunClearTitleFlagsCommand);
             Commands.Add("AddToQueue", RunAddTitleToQueueCommand, p => SelectedTitle != null);
 
             /* Context menu items */
-            MenuItems.AddItem(Strings.MenuItemAddTitle, AddCommand).AddIconResource(ResourceKeys.Icon.PlusIconKey);
+            MenuItems.AddItem(Menu.AddTitle, AddCommand).AddIconResource(ResourceKeys.Icon.IconAdd);
             MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemOpenTitleOrDoubleClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.ChevronRightIconKey);
-            MenuItems.AddItem(Strings.MenuItemFlagTitle, Commands["ToggleFlag"]).AddIconResource(ResourceKeys.Icon.ToggleIconKey);
-            MenuItems.AddItem(Strings.MenuItemCopyTitle, RelayCommand.Create(RunCopyTitleCommand))
-                .AddIconResource(ResourceKeys.Icon.CircleSmallIconKey);
+            MenuItems.AddItem(Menu.OpenTitleOrDoubleClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.IconOpenWebSite);
+            MenuItems.AddItem(Menu.FlagTitle, Commands["ToggleFlag"]).AddIconResource(ResourceKeys.Icon.IconToggle);
+            MenuItems.AddItem(Menu.CopyTitle, RelayCommand.Create(RunCopyTitleCommand)).AddIconResource(ResourceKeys.Icon.IconCopy);
 
             queueTitleMenuIndex = MenuItems.Count;
 
             MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemDeleteTitle, DeleteCommand).AddIconResource(ResourceKeys.Icon.XRedIconKey);
+            MenuItems.AddItem(Menu.DeleteTitle, DeleteCommand).AddIconResource(ResourceKeys.Icon.IconDelete);
 
             SynchronizeQueueTitleMenuItems();
 
@@ -279,6 +278,7 @@ namespace Restless.Panama.ViewModel
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
             {
                 SelectedEditSection = 1;
+                SelectedPublishedEditSection = 1;
                 Filters.SetListView(ListView);
                 Filters.ApplyFilter();
             }));
@@ -304,9 +304,9 @@ namespace Restless.Panama.ViewModel
 
                 foreach (QueueRow row in QueueTable.EnumerateAll())
                 {
-                    MenuItems.InsertItem(insertIdx, $"Add to queue {row.Name}", Commands["AddToQueue"])
+                    MenuItems.InsertItem(insertIdx, $"{Menu.AddToQueue}: {row.Name}", Commands["AddToQueue"])
                         .AddCommandParm(row)
-                        .AddIconResource(ResourceKeys.Icon.TitleQueueIconKey);
+                        .AddIconResource(ResourceKeys.Icon.IconTrayPlus);
                     insertIdx++;
                 }
                 haveQueueTitleItems = true;
@@ -364,7 +364,7 @@ namespace Restless.Panama.ViewModel
             int value = DataRowCompareDateTime(item2, item1, TableColumns.Written);
             if (value == 0)
             {
-                value = DataRowCompareString(item1, item2, TableColumns.Title);
+                value = DataRowCompareLong(item2, item1, TableColumns.Id);
             }
             return value;
         }
@@ -379,12 +379,21 @@ namespace Restless.Panama.ViewModel
         /// <inheritdoc/>
         protected override void RunAddCommand()
         {
-            if (MessageWindow.ShowYesNo(Strings.ConfirmationAddTitle))
+            if (MessageWindow.ShowContinueCancel(Confirm.AddTitle))
             {
                 Table.AddDefaultRow();
                 Table.Save();
                 Filters.ClearAll();
+
+                /* causes sort by written / id desc so new item is on top */
                 ForceListViewSort();
+
+                /* make data grid show the sorted by written */
+                foreach (DataGridColumn col in Columns)
+                {
+                    col.SortDirection = null;
+                }
+                Columns[colWrittenIdx].MakeInitialSortDescending();
             }
         }
 
@@ -402,11 +411,11 @@ namespace Restless.Panama.ViewModel
                 int childRowCount = SelectedRow.GetChildRows(TitleTable.Defs.Relations.ToSubmission).Length;
                 if (childRowCount > 0)
                 {
-                    MessageWindow.ShowError(string.Format(CultureInfo.InvariantCulture, Strings.InvalidOpCannotDeleteTitle, childRowCount));
+                    MessageWindow.ShowError(string.Format(CultureInfo.InvariantCulture, Error.CannotDeleteTitle, childRowCount));
                     return;
                 }
 
-                if (MessageWindow.ShowYesNo(Strings.ConfirmationDeleteTitle))
+                if (MessageWindow.ShowYesNo(Confirm.DeleteTitle))
                 {
                     DeleteSelectedRow();
                 }
@@ -457,10 +466,10 @@ namespace Restless.Panama.ViewModel
                             string title = props?.Core.Title;
                             if (string.IsNullOrWhiteSpace(title))
                             {
-                                title = "(no title)";
+                                title = Text.NoTitle;
                             }
 
-                            if (MessageWindow.ShowYesNo(string.Format(CultureInfo.InvariantCulture, Strings.ConfirmationApplyExtractedTitleFormat, title)))
+                            if (MessageWindow.ShowContinueCancel(StringHelper.GetExtractedTitleConfirmation(title)))
                             {
                                 SelectedTitle.Title = title;
                                 /* Needed to update the text box */
@@ -487,17 +496,6 @@ namespace Restless.Panama.ViewModel
         private void RunToggleTitleFlagCommand(object parm)
         {
             SelectedTitle?.ToggleQuickFlag();
-        }
-
-        private void RunClearTitleFlagsCommand(object parm)
-        {
-            if (Messages.ShowYesNo(Strings.ConfirmationClearTitleFlags))
-            {
-                foreach (TitleRow title in Table.EnumerateTitles())
-                {
-                    title.QuickFlag = false;
-                }
-            }
         }
 
         private void RunCopyTitleCommand(object parm)

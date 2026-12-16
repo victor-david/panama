@@ -1,30 +1,28 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
 using Restless.Panama.Database.Core;
 using Restless.Panama.Resources;
 using Restless.Toolkit.Controls;
+using Restless.Toolkit.Mvvm;
 using System.ComponentModel;
 using System.Linq;
 using System.Windows;
-using System.Windows.Media;
+using System.Windows.Input;
+using IconKind = MahApps.Metro.IconPacks.PackIconMaterialKind;
 
 namespace Restless.Panama.ViewModel
 {
     /// <summary>
     /// The ViewModel for the application's main window.
     /// </summary>
-    public class MainWindowViewModel : WindowViewModel
+    public class MainWindowViewModel : ApplicationViewModel, IWindow
     {
         #region Private
+        private const int ToolHeaderId = 10;
         private readonly ViewModelCache viewModelCache;
+        private NavigatorItem selectedNavigatorItem;
         private ApplicationViewModel selectedViewModel;
-        private GridLength mainNavigationWidth;
         private string notificationMessage;
+        //private bool haveToolItems;
         #endregion
 
         /************************************************************************/
@@ -33,23 +31,15 @@ namespace Restless.Panama.ViewModel
         /// <summary>
         /// Gets the navigator items
         /// </summary>
-        public NavigatorItemCollection NavigatorItems
-        {
-            get;
-        }
+        public Core.NavigatorItemCollection NavigatorItems { get; }
 
-        /// <summary>
-        /// Gets or sets the width of the main navigation pane.
-        /// </summary>
-        public GridLength MainNavigationWidth
+        public NavigatorItem SelectedNavigatorItem
         {
-            get => mainNavigationWidth;
+            get => selectedNavigatorItem;
             set
             {
-                if (SetProperty(ref mainNavigationWidth, value))
-                {
-                    Config.MainNavigationWidth = (int)value.Value;
-                }
+                SetProperty(ref selectedNavigatorItem, value);
+                NavigateTo(selectedNavigatorItem);
             }
         }
 
@@ -87,6 +77,15 @@ namespace Restless.Panama.ViewModel
 
         /************************************************************************/
 
+        #region Commands
+        public ICommand OpenAboutCommand { get; }
+        public ICommand OpenSettingsCommand { get; }
+        public ICommand OpenToolsCommand { get; }
+        public ICommand SaveAllCommand { get; }
+        #endregion
+
+        /************************************************************************/
+
         #region Constructors
         /// <summary>
         /// Gets the singleton instance of this class.
@@ -102,32 +101,46 @@ namespace Restless.Panama.ViewModel
 #if DEBUG
             DisplayName += " (DEBUG)";
 #endif
-            Commands.Add("OpenAboutWindow", p => WindowFactory.About.Create().ShowDialog());
-            Commands.Add("OpenSettingsWindow", p => WindowFactory.Settings.Create().ShowDialog());
-            Commands.Add("OpenToolWindow", p => WindowFactory.Tool.Create().ShowDialog());
+            OpenAboutCommand = RelayCommand.Create(p => WindowFactory.About.Create().ShowDialog());
+            OpenSettingsCommand = RelayCommand.Create(p => WindowFactory.Settings.Create().ShowDialog());
+            OpenToolsCommand = RelayCommand.Create(p => WindowFactory.Tool.Create().ShowDialog());
+            SaveAllCommand = RelayCommand.Create(p => RunSaveCommand());
 
-            Commands.Add("NavigateAuthor", p => NavigatorItems.Select<AuthorViewModel>());
-            Commands.Add("NavigateCredential", p => NavigatorItems.Select<CredentialViewModel>());
-            Commands.Add("NavigateLinkVerify", p => NavigatorItems.Select<LinkVerifyViewModel>());
-            Commands.Add("NavigateSearch", p => NavigatorItems.Select<ToolSearchViewModel>());
-            Commands.Add("NavigateTable", p => NavigatorItems.Select<TableViewModel>());
-            Commands.Add("NavigateTag", p => NavigatorItems.Select<TagViewModel>());
+            NavigatorItems = new Core.NavigatorItemCollection(Config.NavigatorHeader, 10, 8);
 
-            Commands.Add("Close", p => WindowOwner.Close());
-
-            Commands.Add("ResetWindow", RunResetWindowCommand);
-            Commands.Add("Save", RunSaveCommand);
-
-            //Commands.Add("ToolConvert", p => NavigatorItems.Select<ToolConvertViewModel>(), CanRunToolConvertCommand);
-            Commands.Add("ToolMessageSync", p => NavigatorItems.Select<ToolMessageSyncViewModel>());
-            //Commands.Add("ToolScramble", p => NavigatorItems.Select<ToolScrambleViewModel>());
-
-            MainNavigationWidth = new GridLength(Config.MainNavigationWidth, GridUnitType.Pixel);
-
-            NavigatorItems = new NavigatorItemCollection(NavigationGroup.TotalNumberOfGroups);
-            NavigatorItems.SelectedItemChanged += NavigatorItemsSelectedItemChanged;
-            RegisterStandardNavigatorItems();
+            RegisterNavigatorItems();
             viewModelCache = new ViewModelCache();
+        }
+        #endregion
+
+        /************************************************************************/
+
+        #region IWindow
+        /// <summary>
+        /// Gets or sets the window owner. Set in <see cref="WindowFactory"/>
+        /// </summary>
+        public Window Window { get; set; }
+
+        /// <summary>
+        /// Gets or sets a command to close the window. Set in <see cref="WindowFactory"/>
+        /// </summary>
+        public ICommand CloseWindowCommand { get; set; }
+
+        /// <summary>
+        /// Called when the window is closing. Established in <see cref="WindowFactory"/>
+        /// </summary>
+        /// <param name="e">The event args</param>
+        public void OnWindowClosing(CancelEventArgs e)
+        {
+            viewModelCache.SignalClosing();
+            Config.SaveMainWindow(Window);
+        }
+
+        /// <summary>
+        /// Called when the window has closed. Established in <see cref="WindowFactory"/>
+        /// </summary>
+        public void OnWindowClosed()
+        {
         }
         #endregion
 
@@ -144,15 +157,6 @@ namespace Restless.Panama.ViewModel
         }
 
         /// <summary>
-        /// Navigates to the specified view model
-        /// </summary>
-        /// <typeparam name="T">The type of view model</typeparam>
-        public void NavigateTo<T>() where T : ApplicationViewModel
-        {
-            NavigatorItems.Select<T>();
-        }
-
-        /// <summary>
         /// Notifies all active view models of the specified type to update
         /// </summary>
         /// <typeparam name="T">The type</typeparam>
@@ -164,13 +168,32 @@ namespace Restless.Panama.ViewModel
             }
         }
 
+        public void SynchronizeNavigatorHeaders()
+        {
+            NavigatorItems.Header = Config.NavigatorHeader;
+        }
+
+        /// <summary>
+        /// Synchonizes the state of configuration with corresponding navigator items
+        /// </summary>
+        public void SynchronizeNavigatorVisibility()
+        {
+            NavigatorItems.SetVisibility<TitleQueueViewModel>(Config.IsTitleQueueVisible);
+            NavigatorItems.SetVisibility<LinkVerifyViewModel>(Config.IsVerifyLinkEnabled);
+            NavigatorItems.SetVisibility<ToolSearchViewModel>(Config.IsSearchEnabled);
+            NavigatorItems.SetVisibility<ToolOrphanViewModel>(Config.IsOrphanEnabled);
+            NavigatorItems.SetVisibility<TableViewModel>(Config.IsDevToolEnabled);
+
+            bool have = Config.IsVerifyLinkEnabled || Config.IsSearchEnabled || Config.IsOrphanEnabled || Config.IsDevToolEnabled;
+            NavigatorItems.SetHeaderVisibility(ToolHeaderId, have);
+        }
+
         /// <summary>
         /// Synchronizes the queue title menu items in <see cref="TitleViewModel"/>
         /// if it has been created.
         /// </summary>
         public void SynchronizeTitleQueue()
         {
-            SetNavigatorItemVisibility<TitleQueueViewModel>(Config.IsTitleQueueVisible);
             viewModelCache.Get<TitleViewModel>()?.SynchronizeQueueTitleMenuItems();
         }
         #endregion
@@ -178,62 +201,50 @@ namespace Restless.Panama.ViewModel
         /************************************************************************/
 
         #region Protected methods
-        /// <summary>
-        /// Called when the window is closing.
-        /// </summary>
-        /// <param name="e">Event args.</param>
-        protected override void OnWindowClosing(CancelEventArgs e)
+        /// <inheritdoc/>
+        protected override void RunResetWindowCommand()
         {
-            if (!e.Cancel)
-            {
-                viewModelCache.SignalClosing();
-                Config.Instance.MainWindowWidth = (int)WindowOwner.Width;
-                Config.Instance.MainWindowHeight = (int)WindowOwner.Height;
-                if (WindowOwner.WindowState != WindowState.Minimized)
-                {
-                    Config.Instance.MainWindowState = WindowOwner.WindowState;
-                }
-            }
+            Config.ResetMainWindow(Window);
         }
         #endregion
 
         /************************************************************************/
 
         #region Private methods (navigator)
-        private void RegisterStandardNavigatorItems()
+        private void RegisterNavigatorItems()
         {
-            // NavigatorItems.Add<HomeViewModel>(NavigationGroup.Title, Strings.MenuItemSummary, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.ReportGeometryKey));
-            NavigatorItems.Add<TitleViewModel>(NavigationGroup.Title, Strings.MenuItemTitles, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.TitleGeometryKey));
-            NavigatorItems.Add<TitleQueueViewModel>(NavigationGroup.Title, Strings.MenuItemQueues, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.TitleQueueGeometryKey));
-            NavigatorItems.Add<PublisherViewModel>(NavigationGroup.Title, Strings.MenuItemPublishers, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.PublisherGeometryKey));
-            NavigatorItems.Add<SelfPublisherViewModel>(NavigationGroup.Title, Strings.MenuItemSelfPublishers, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.PublisherGeometryKey));
-            NavigatorItems.Add<SubmissionViewModel>(NavigationGroup.Title, Strings.MenuItemSubmissions, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.SubmissionGeometryKey));
+            NavigatorItems.AddHeader(Header.Main);
 
-            NavigatorItems.Add<AuthorViewModel>(NavigationGroup.Settings, Strings.MenuItemAuthors, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.UserGeometryKey));
-            //NavigatorItems.Add<CredentialViewModel>(NavigationGroup.Settings, Strings.MenuItemCredentials, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.LockGeometryKey));
-            NavigatorItems.Add<TagViewModel>(NavigationGroup.Settings, Strings.MenuItemTags, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.TagGeometryKey));
+            NavigatorItems.AddNavigator<TitleViewModel>(Header.Titles, IconKind.SubtitlesOutline);
+            NavigatorItems.AddNavigator<TitleQueueViewModel>(Header.Queues, IconKind.TrayFull);
+            NavigatorItems.AddNavigator<PublisherViewModel>(Header.Publishers, IconKind.MessageCheckOutline);
+            NavigatorItems.AddNavigator<SelfPublisherViewModel>(Header.SelfPublishers, IconKind.MessageFlashOutline);
+            NavigatorItems.AddNavigator<SubmissionViewModel>(Header.Submissions, IconKind.MessageReplyTextOutline);
+            NavigatorItems.AddNavigator<PublishedViewModel>(Header.Published, IconKind.NewspaperVariantOutline);
 
-            NavigatorItems.Add<AlertViewModel>(NavigationGroup.Other, Strings.MenuItemAlerts, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.AlertGeometryKey));
-            NavigatorItems.Add<UserNoteViewModel>(NavigationGroup.Other, Strings.MenuItemNotes, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.NoteGeometryKey));
-            NavigatorItems.Add<LinkViewModel>(NavigationGroup.Other, Strings.MenuItemLinks, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.LinkGeometryKey));
-            NavigatorItems.Add<StatisticsViewModel>(NavigationGroup.Other, Strings.MenuItemStatistics, false, LocalResources.Get<Geometry>(ResourceKeys.Geometry.StatisticGeometryKey));
+            NavigatorItems.AddHeader(Header.Settings);
 
-            NavigatorItems.Add<TableViewModel>(NavigationGroup.OnlyMenu, Strings.MenuItemStatistics);
-            NavigatorItems.Add<ToolSearchViewModel>(NavigationGroup.OnlyMenu, Strings.MenuItemSearch);
-            NavigatorItems.Add<LinkVerifyViewModel>(NavigationGroup.OnlyMenu, Strings.MenuItemAddLink);
+            NavigatorItems.AddNavigator<AuthorViewModel>(Header.Authors, IconKind.AccountOutline);
+            NavigatorItems.AddNavigator<TagViewModel>(Header.Tags, IconKind.TagOutline);
 
-            SetNavigatorItemVisibility<TitleQueueViewModel>(Config.IsTitleQueueVisible);
+            NavigatorItems.AddHeader(Header.Other);
+
+            NavigatorItems.AddNavigator<AlertViewModel>(Header.Alerts, IconKind.TimerOutline);
+            NavigatorItems.AddNavigator<UserNoteViewModel>(Header.Notes, IconKind.NoteTextOutline);
+            NavigatorItems.AddNavigator<LinkViewModel>(Header.Links, IconKind.LinkVariant);
+            NavigatorItems.AddNavigator<StatisticsViewModel>(Header.Statistics, IconKind.Numeric);
+
+            NavigatorItems.AddHeader(Header.Tools, ToolHeaderId);
+
+            NavigatorItems.AddNavigator<ToolOrphanViewModel>(Header.Orphan, IconKind.ClipboardSearchOutline);
+            NavigatorItems.AddNavigator<ToolSearchViewModel>(Header.Search, IconKind.Magnify);
+            NavigatorItems.AddNavigator<LinkVerifyViewModel>(Header.LinkVerify, IconKind.LinkVariant);
+            NavigatorItems.AddNavigator<TableViewModel>(Header.Developer, IconKind.CodeBraces);
+
+            SynchronizeNavigatorVisibility();
         }
 
-        private void SetNavigatorItemVisibility<T>(bool isItemVisible) where T : ApplicationViewModel
-        {
-            if (NavigatorItems.TryGet<T>() is NavigatorItem item)
-            {
-                item.IsItemVisible = isItemVisible;
-            }
-        }
-
-        private void NavigatorItemsSelectedItemChanged(object sender, NavigatorItem navItem)
+        private void NavigateTo(NavigatorItem navItem)
         {
             if (navItem != null && navItem.TargetType.IsAssignableTo(typeof(ApplicationViewModel)))
             {
@@ -261,30 +272,12 @@ namespace Restless.Panama.ViewModel
         /************************************************************************/
 
         #region Private methods (other)
-        private void RunSaveCommand(object parm)
+        private void RunSaveCommand()
         {
             viewModelCache.SignalSave();
             Config.Instance.SaveFilterObjects();
             DatabaseController.Instance.Save();
-            NotificationMessage = "All data successfully saved to the database";
-        }
-
-        private void RunResetWindowCommand(object parm)
-        {
-            WindowOwner.Width = Config.MainWindow.DefaultWidth;
-            WindowOwner.Height = Config.MainWindow.DefaultHeight;
-            WindowOwner.Top = (SystemParameters.WorkArea.Height / 2) - (WindowOwner.Height / 2);
-            WindowOwner.Left = (SystemParameters.WorkArea.Width / 2) - (WindowOwner.Width / 2);
-            WindowOwner.WindowState = WindowState.Normal;
-        }
-
-        private bool CanRunToolConvertCommand(object o)
-        {
-#if DOCX
-            return true;
-#else
-            return false;
-#endif
+            CreateNotificationMessage(Confirm.DataSavedToDatabase);
         }
         #endregion
     }

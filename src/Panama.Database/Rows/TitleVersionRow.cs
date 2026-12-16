@@ -1,9 +1,3 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Toolkit.Core.Database.SQLite;
 using System;
 using System.Data;
@@ -153,18 +147,6 @@ namespace Restless.Panama.Database.Tables
         public bool RequireSynchonization()
         {
             return Info != null && (Updated != Info.LastWriteTimeUtc || Size != Info.Length);
-        }
-
-        /// <summary>
-        /// Gets a boolean value that indicates whether the properties of this instance
-        /// require synchronization with those of <see cref="Info"/>.
-        /// Checks last updated date, size, and the specified word count.
-        /// </summary>
-        /// <param name="wordCount">The word count</param>
-        /// <returns>true if synchronization needed; otherwise, false</returns>
-        public bool RequireSynchonization(long wordCount)
-        {
-            return RequireSynchonization() || WordCount != wordCount;
         }
 
         /// <summary>

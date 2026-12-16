@@ -1,11 +1,5 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
-using Restless.Panama.Database.Core;
+using Restless.Panama.Core.Converters;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
 using Restless.Panama.Tools;
@@ -14,6 +8,7 @@ using Restless.Toolkit.Core.Utility;
 using System.Data;
 using System.Windows.Media;
 using SysProps = Microsoft.WindowsAPICodePack.Shell.PropertySystem.SystemProperties;
+using TableColumns = Restless.Panama.Database.Tables.SearchTable.Defs.Columns;
 
 namespace Restless.Panama.ViewModel
 {
@@ -29,8 +24,6 @@ namespace Restless.Panama.ViewModel
         private string previewText;
         private ImageSource previewImageSource;
         private readonly WindowsFileSearch provider;
-        private TitleVersionTable TitleVersionTable => DatabaseController.Instance.GetTable<TitleVersionTable>();
-        private SearchTable SearchTable => DatabaseController.Instance.GetTable<SearchTable>();
         #endregion
 
         /************************************************************************/
@@ -130,26 +123,26 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public ToolSearchViewModel()
         {
-            Columns.CreateResource<BooleanToPathConverter>("V", SearchTable.Defs.Columns.IsVersion, ResourceKeys.Icon.SquareSmallGreenIconKey)
+            Columns.CreateResource<BooleanToResourceConverter>(Header.VersionShort, TableColumns.IsVersion, ResourceKeys.Icon.IconCheck)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W028);
-            Columns.Create("Type", SearchTable.Defs.Columns.Type).MakeFixedWidth(FixedWidth.W048);
-            Columns.Create("Size", SearchTable.Defs.Columns.Size).MakeNumeric(null, FixedWidth.W076);
-            Columns.Create("Created", SearchTable.Defs.Columns.Created).MakeDate();
-            Columns.Create("Modified", SearchTable.Defs.Columns.Modified).MakeDate();
-            Columns.Create("File", SearchTable.Defs.Columns.File).MakeFlexWidth(2.0);
-            Columns.Create("Title", SearchTable.Defs.Columns.Title).MakeFlexWidth(1.25);
-            Columns.Create("Author", SearchTable.Defs.Columns.Author).MakeFixedWidth(FixedWidth.W180);
-            Columns.Create("Company", SearchTable.Defs.Columns.Company);
+            Columns.Create(Header.Type, TableColumns.Type).MakeFixedWidth(FixedWidth.W048);
+            Columns.Create(Header.Size, TableColumns.Size).MakeNumeric(null, FixedWidth.W076);
+            Columns.Create(Header.Created, TableColumns.Created).MakeDate();
+            Columns.Create(Header.Updated, TableColumns.Modified).MakeDate();
+            Columns.Create(Header.File, TableColumns.File).MakeFlexWidth(2.0);
+            Columns.Create(Header.Title, TableColumns.Title).MakeFlexWidth(1.25);
+            Columns.Create(Header.Author, TableColumns.Author).MakeFixedWidth(FixedWidth.W180);
+            Columns.Create(Header.Company, TableColumns.Company);
 
             Commands.Add("StartSearch", RunSearchCommand);
             Commands.Add("ClearSearch", RunClearSearchCommand);
             Commands.Add("DeleteItem", RunDeleteItemCommand, CanRunDeleteItemCommand);
 
-            MenuItems.AddItem(Strings.MenuItemOpenItemOrDoubleClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.ChevronRightIconKey);
+            MenuItems.AddItem(Menu.OpenItemOrDoubleClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.IconOpenWebSite);
             //MenuItems.AddItem("Go to title record for this item", Commands["GoToTitleRecord"]).AddImageResource("ImageBrowseToUrlMenu");
             MenuItems.AddSeparator();
-            MenuItems.AddItem("Delete this item", Commands["DeleteItem"]).AddIconResource(ResourceKeys.Icon.XRedIconKey);
+            MenuItems.AddItem("Delete this item", Commands["DeleteItem"]).AddIconResource(ResourceKeys.Icon.IconDelete);
 
             // init the search provider
             provider = new WindowsFileSearch();
@@ -176,7 +169,7 @@ namespace Restless.Panama.ViewModel
         /// <inheritdoc/>
         protected override bool OnDataRowFilter(DataRow item)
         {
-            return !VersionOnly || (bool)item[SearchTable.Defs.Columns.IsVersion];
+            return !VersionOnly || (bool)item[TableColumns.IsVersion];
         }
 
         /// <inheritdoc/>

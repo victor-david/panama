@@ -3,7 +3,7 @@ using System;
 using System.Data;
 using Columns = Restless.Panama.Database.Tables.PublisherTable.Defs.Columns;
 
-namespace Restless.Panama.Core
+namespace Restless.Panama.Core.Filter
 {
     /// <summary>
     /// Represents a publisher filter evaluator. This class provides a series
@@ -37,6 +37,7 @@ namespace Restless.Panama.Core
                 PublisherRowFilterType.Exclusive => EvaluateExclusive,
                 PublisherRowFilterType.FollowUp => EvaluateFollowUp,
                 PublisherRowFilterType.Paying => EvaluatePaying,
+                PublisherRowFilterType.Never => EvaluateNever,
                 PublisherRowFilterType.Goner => EvaluateGoner,
                 _ => EvaluateTrue,
             };
@@ -77,6 +78,11 @@ namespace Restless.Panama.Core
         private bool EvaluatePaying(DataRow item)
         {
             return State == ThreeWayState.Neutral || EvaluateBoolColumn(item[Columns.Paying]);
+        }
+
+        private bool EvaluateNever(DataRow item)
+        {
+            return State == ThreeWayState.Neutral || EvaluateLongColumn(item[Columns.Calculated.SubCount], 0);
         }
 
         private bool EvaluateGoner(DataRow item)

@@ -1,16 +1,9 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Restless.Panama.Core;
+using Restless.Panama.Core.Converters;
 using Restless.Panama.Database.Tables;
 using Restless.Panama.Resources;
 using Restless.Toolkit.Controls;
 using Restless.Toolkit.Core.Utility;
-using Restless.Toolkit.Utility;
-using System.ComponentModel;
 using System.Data;
 using TableColumns = Restless.Panama.Database.Tables.AlertTable.Defs.Columns;
 
@@ -34,6 +27,9 @@ namespace Restless.Panama.ViewModel
         /// <inheritdoc/>
         public override bool DeleteCommandEnabled => IsSelectedRowAccessible;
 
+        /// <inheritdoc/>
+        public override bool OpenRowCommandEnabled => SelectedAlert?.HasUrl ?? false;
+
         /// <summary>
         /// Gets the selected alert
         /// </summary>
@@ -52,27 +48,29 @@ namespace Restless.Panama.ViewModel
         /// </summary>
         public AlertViewModel()
         {
-            Columns.Create("Id", TableColumns.Id)
+            Columns.Create(Header.Id, TableColumns.Id)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W042);
 
-            Columns.CreateResource<BooleanToPathConverter>("E", TableColumns.Enabled, ResourceKeys.Icon.SquareSmallGreenIconKey)
+            Columns.CreateResource<BooleanToResourceConverter>(Header.EnabledShort, TableColumns.Enabled, ResourceKeys.Icon.IconSquare)
                 .MakeCentered()
                 .MakeFixedWidth(FixedWidth.W028)
-                .AddToolTip(Strings.ToolTipAlertEnabled);
+                .AddToolTip(ToolTip.AlertEnabled);
 
-            Columns.Create("Date", TableColumns.Date)
+            Columns.Create(Header.Date, TableColumns.Date)
                 .MakeDate()
-                .MakeInitialSortAscending();
+                .MakeInitialSortDescending();
 
-            Columns.Create("Title", TableColumns.Title);
+            Columns.Create(Header.Title, TableColumns.Title);
 
             Commands.Add("Browse", RunBrowseCommand, CanRunBrowseCommand);
 
             /* Context menu items */
-            MenuItems.AddItem(Strings.MenuItemAddAlert, AddCommand).AddIconResource(ResourceKeys.Icon.PlusIconKey);
+            MenuItems.AddItem(Menu.AddAlert, AddCommand).AddIconResource(ResourceKeys.Icon.IconAdd);
             MenuItems.AddSeparator();
-            MenuItems.AddItem(Strings.MenuItemDeleteAlert, DeleteCommand).AddIconResource(ResourceKeys.Icon.XMediumIconKey);
+            MenuItems.AddItem(Menu.BrowseToPublisherUrlOrClick, OpenRowCommand).AddIconResource(ResourceKeys.Icon.IconOpenWebSite);
+            MenuItems.AddSeparator();
+            MenuItems.AddItem(Menu.DeleteAlert, DeleteCommand).AddIconResource(ResourceKeys.Icon.IconDelete);
 
             ListView.IsLiveSorting = true;
             ListView.LiveSortingProperties.Add(TableColumns.Date);
@@ -93,13 +91,13 @@ namespace Restless.Panama.ViewModel
         /// <inheritdoc/>
         protected override int OnDataRowCompare(DataRow item1, DataRow item2)
         {
-            return DataRowCompareDateTime(item1, item2, TableColumns.Date);
+            return DataRowCompareDateTime(item2, item1, TableColumns.Date);
         }
 
         /// <inheritdoc/>
         protected override void RunAddCommand()
         {
-            if (MessageWindow.ShowContinueCancel(Strings.ConfirmationAddAlert))
+            if (MessageWindow.ShowContinueCancel(Confirm.AddAlert))
             {
                 Table.AddDefaultRow();
                 Table.Save();
@@ -109,9 +107,18 @@ namespace Restless.Panama.ViewModel
         }
 
         /// <inheritdoc/>
+        protected override void RunOpenRowCommand()
+        {
+            if (SelectedAlert?.HasUrl ?? false)
+            {
+                OpenHelper.OpenWebSite(null, SelectedAlert.Url);
+            }
+        }
+
+        /// <inheritdoc/>
         protected override void RunDeleteCommand()
         {
-            if (IsSelectedRowAccessible && Messages.ShowYesNo(Strings.ConfirmationDeleteAlert))
+            if (IsSelectedRowAccessible && MessageWindow.ShowYesNo(Confirm.DeleteAlert))
             {
                 DeleteSelectedRow();
             }

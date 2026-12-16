@@ -1,10 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>App.Main.ico</ApplicationIcon>
     <AssemblyTitle>Panama ∑en</AssemblyTitle>
     <Company>Restless Animal Development</Company>
-    <Copyright>(c) 2020-2024 Restless Animal Development</Copyright>
+    <Copyright>(c) 2020-2025 Restless Animal Development</Copyright>
     <Description>Provides overall tracking services for titles (date written, updated, multiple version support, search, analysis), publications, submissions, associated submission documents and submission email messages.</Description>
     <OutputType>WinExe</OutputType>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
@@ -12,38 +13,26 @@
     <Product>Panama</Product>
     <RepositoryUrl>https://github.com/victor-david/panama</RepositoryUrl>
     <RootNamespace>Restless.Panama</RootNamespace>
-    <TargetFramework>net7.0-windows</TargetFramework>
+    <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <Version>4.0.40</Version>
+    <Version>5.0.27</Version>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MimeKitLite" Version="4.7.1" />
-    <PackageReference Include="Restless.Toolkit" Version="2.5.24" />
+    <PackageReference Include="MahApps.Metro" Version="2.4.11" />
+    <PackageReference Include="MahApps.Metro.IconPacks.Material" Version="6.2.1" />
+    <PackageReference Include="MahApps.Metro.IconPacks.PhosphorIcons" Version="6.2.1" />
+    <PackageReference Include="MimeKitLite" Version="4.18.1" />
+    <PackageReference Include="Restless.Toolkit" Version="2.5.25" />
     <PackageReference Include="Microsoft-WindowsAPICodePack-Shell" Version="1.1.5" />
-    <PackageReference Include="System.Data.OleDb" Version="8.0.0" />
+    <PackageReference Include="System.Data.OleDb" Version="10.0.12" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Panama.Controls\Panama.Controls.csproj" />
     <ProjectReference Include="..\Panama.Database\Panama.Database.csproj" />
     <ProjectReference Include="..\Panama.Network\Panama.Network.csproj" />
-    <ProjectReference Include="..\Panama.Utility\Panama.Utility.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Resources\Strings.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>Strings.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Update="Resources\Strings.resx">
-      <Generator>PublicResXFileCodeGenerator</Generator>
-      <LastGenOutput>Strings.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
+    <ProjectReference Include="..\Panama.Resources\Panama.Resources.csproj" />
   </ItemGroup>
 
 </Project>

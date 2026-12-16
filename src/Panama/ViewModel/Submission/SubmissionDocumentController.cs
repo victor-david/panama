@@ -1,9 +1,3 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
 using Microsoft.WindowsAPICodePack.Dialogs;
 using Restless.Panama.Core;
 using Restless.Panama.Database.Core;
@@ -96,24 +90,24 @@ namespace Restless.Panama.ViewModel
         public SubmissionDocumentController(SubmissionViewModel owner) : base(owner)
         {
             //Columns.CreateImage<Int64ToPathConverter>("T", TableColumns.DocType, "ImageFileType", 20.0);
-            Columns.Create("Updated", TableColumns.Updated).MakeDate();
-            Columns.Create("Title", TableColumns.Title).MakeInitialSortAscending();
-            Columns.Create("Id", TableColumns.DocId);
+            Columns.Create(Header.Updated, TableColumns.Updated).MakeDate();
+            Columns.Create(Header.Title, TableColumns.Title).MakeInitialSortAscending();
+            Columns.Create(Header.Id, TableColumns.DocId);
 
-            MenuItems.AddItem(Strings.MenuItemAddDocumentToSubmission, AddCommand)
-                .AddIconResource(ResourceKeys.Icon.PlusIconKey);
+            MenuItems.AddItem(Menu.AddDocumentToSubmission, AddCommand)
+                .AddIconResource(ResourceKeys.Icon.IconAdd);
 
             MenuItems.AddSeparator();
 
             MenuItems.AddItem(
-                Strings.MenuItemReplaceSubmissionDocument,
+                Menu.ReplaceSubmissionDocument,
                 RelayCommand.Create(RunReplaceDocumentCommand, p => AddCommandEnabled && SelectedDocument != null))
-                .AddIconResource(ResourceKeys.Icon.SubmissionMediumIconKey);
+                .AddIconResource(ResourceKeys.Icon.IconFileReplace);
 
             MenuItems.AddSeparator();
 
-            MenuItems.AddItem(Strings.MenuItemRemoveSubmissionDocument, DeleteCommand)
-                .AddIconResource(ResourceKeys.Icon.XMediumIconKey);
+            MenuItems.AddItem(Menu.RemoveSubmissionDocument, DeleteCommand)
+                .AddIconResource(ResourceKeys.Icon.IconDelete);
 
             ListView.IsLiveSorting = true;
             ListView.LiveSortingProperties.Add(TableColumns.Title);
@@ -159,7 +153,7 @@ namespace Restless.Panama.ViewModel
         {
             if (!Directory.Exists(Config.Instance.FolderSubmissionDocument))
             {
-                MessageWindow.ShowError(Strings.InvalidOpSubmissionDocumentFolderNotSet);
+                MessageWindow.ShowError(Error.SubmissionDocumentFolderNotSet);
                 return;
             }
 
@@ -181,7 +175,7 @@ namespace Restless.Panama.ViewModel
         /// <inheritdoc/>
         protected override void RunDeleteCommand()
         {
-            if (DeleteCommandEnabled && MessageWindow.ShowYesNo(Strings.ConfirmationDeleteSubmissionDocument))
+            if (DeleteCommandEnabled && MessageWindow.ShowYesNo(Confirm.DeleteSubmissionDocument))
             {
                 DeleteSelectedRow();
             }
@@ -198,12 +192,12 @@ namespace Restless.Panama.ViewModel
                 }
                 else
                 {
-                    MessageWindow.ShowError(Strings.InvalidOpDocumentTypeNotSupported);
+                    MessageWindow.ShowError(Error.DocumentTypeNotSupported);
                 }
             }
             else
             {
-                MessageWindow.ShowError(Strings.InvalidOpNoDocumentId);
+                MessageWindow.ShowError(Error.NoDocumentId);
             }
         }
         #endregion
@@ -219,17 +213,25 @@ namespace Restless.Panama.ViewModel
 
                 AssemblyInfo ai = new(AssemblyInfoType.Entry);
                 string publisherName = Owner.SelectedBatch.PublisherName;
-                string fileName = Path.Combine(Config.Instance.FolderSubmissionDocument, Format.MakeFileName(publisherName));
+                string rawFileName = Path.Combine(Config.Instance.FolderSubmissionDocument, Format.MakeFileName(publisherName));
+                // Raw ends with: 2026-07-29-11-30-42-679
+                // Remove the seconds and mseconds
+                string fileName = rawFileName.Remove(rawFileName.Length - 7);
+                string docxFileName = $"{fileName}.docx";
+                if (File.Exists(docxFileName))
+                {
+                    throw new InvalidOperationException("The file name already exists. File names are unique to the minute.");
+                }
 
                 OpenXmlDocumentCreator xml = new()
                 {
-                    Filename = $"{fileName}.docx",
+                    Filename = docxFileName,
                     TemplateFile = Config.TemplateFile,
                     HeaderText = ProcessPlaceholders(ops.Header),
                     FooterText = ProcessPlaceholders(ops.Footer),
                     HeaderPageNumbers = ops.HeaderPageNumbers,
                     FooterPageNumbers = ops.FooterPageNumbers,
-                    Paragraphs = GetParagraphs(ProcessPlaceholders(ops.Text)),
+                    // Paragraphs = GetParagraphs(ProcessPlaceholders(ops.Text)),
                     Author = AuthorTable.GetDefaultAuthorName(),
                     Description = $"Created by {ai.Title} {ai.Version}",
                     Title = $"Submissions to {publisherName}",
@@ -268,7 +270,7 @@ namespace Restless.Panama.ViewModel
 
         private void RunReplaceDocumentCommand(object o)
         {
-            using (CommonOpenFileDialog dialog = CommonDialogFactory.Create(Config.Instance.FolderSubmissionDocument, Strings.CaptionSelectSubmissionDocument))
+            using (CommonOpenFileDialog dialog = CommonDialogFactory.Create(Config.Instance.FolderSubmissionDocument, Header.SelectSubmissionDocument))
             {
                 if (dialog.ShowDialog() == CommonFileDialogResult.Ok)
                 {

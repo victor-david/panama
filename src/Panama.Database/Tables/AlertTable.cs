@@ -1,9 +1,4 @@
-/*
- * Copyright 2019 Victor D. Sandiego
- * This file is part of Panama.
- * Panama is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License v3.0
- * Panama is distributed in the hope that it will be useful, but without warranty of any kind.
-*/
+using Restless.Panama.Database.Core;
 using Restless.Toolkit.Core.Database.SQLite;
 using System;
 using System.Collections.Generic;
@@ -81,7 +76,7 @@ namespace Restless.Panama.Database.Tables
         /// </summary>
         public override void Load()
         {
-            Load(null, string.Format("{0} DESC",Defs. Columns.Date));
+            Load(null, $"{Defs.Columns.Date} desc");
         }
 
         /// <summary>
@@ -104,7 +99,7 @@ namespace Restless.Panama.Database.Tables
         {
             foreach (AlertRow alert in EnumerateAll())
             {
-                if (alert.Enabled && DateTime.Compare(alert.Date, DateTime.UtcNow) <= 0)
+                if (alert.Enabled && DateTime.Compare(alert.Date, DateTime.Now) <= 0)
                 {
                     yield return alert;
                 }
@@ -148,7 +143,7 @@ namespace Restless.Panama.Database.Tables
         {
             row[Defs.Columns.Title] = "(new alert)";
             row[Defs.Columns.Url] = DBNull.Value;
-            row[Defs.Columns.Date] = Utility.GetUtcNowZero().AddDays(7);
+            row[Defs.Columns.Date] = Utility.GetNowZero().AddDays(7);
             row[Defs.Columns.Enabled] = true;
         }
         #endregion
