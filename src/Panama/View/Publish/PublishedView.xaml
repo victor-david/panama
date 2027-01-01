@@ -27,8 +27,9 @@
                 <CheckBox IsChecked="{Binding ActiveOnly}" Content="{x:Static r:Header.ActiveOnly}"/>
                 <Separator/>
                 <TextBlock Text="{x:Static r:Header.TitlePublisher}"/>
+                <!-- was:  MahApps.Styles.TextBox.Button (removed in v3) -->
                 <TextBox
-                    Style="{StaticResource MahApps.Styles.TextBox.Button}"
+                    Style="{StaticResource MahApps.Styles.TextBox}"
                     mah:TextBoxHelper.ButtonCommand="{Binding ClearFilterCommand}"
                     Width="180" Text="{Binding SearchText, Delay=500, UpdateSourceTrigger=PropertyChanged}"/>
 
